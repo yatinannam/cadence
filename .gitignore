@@ -1,0 +1,28 @@
+# Rust
+/target/
+**/*.rs.bk
+
+# Receiver build output and JS tooling (dist is built, then embedded by rust-embed)
+node_modules/
+web/receiver/dist/
+*.tsbuildinfo
+
+# Tauri
+apps/host-tauri/src-tauri/target/
+apps/host-tauri/src-tauri/gen/
+
+# Sync measurement recordings (large, local only)
+recordings/
+
+# Secrets and local settings
+.env
+.env.*
+.claude/settings.local.json
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/*
+!.vscode/extensions.json

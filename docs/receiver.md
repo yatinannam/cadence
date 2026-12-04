@@ -1,0 +1,75 @@
+# Web receiver
+
+The receiver is a static page (HTML + TypeScript) served by the host at `/`. It is embedded in the host binary, so receivers install nothing.
+
+## Joining
+
+- Mobile browsers (iOS Safari, Android Chrome) only start an `AudioContext` after a **user gesture**. The page shows one big **Tap to join** button. The tap creates or resumes the `AudioContext`, then opens `/ws`.
+- On join: send `hello`, run the initial clock sync ([clock-sync.md](clock-sync.md)), then start scheduling frames.
+
+## The secure-context pitfall
+
+The receiver is served over plain `http://<lan-ip>:<port>`. That is **not a secure context**. Browsers disable several APIs on it:
+
+| API | Secure context only | Impact on Cadence |
+|---|---|---|
+| `AudioWorklet` | Yes | Cannot use a worklet for sample-accurate playback in v0.1 |
+| `WebCodecs` (`AudioDecoder`) | Yes | Cannot decode Opus with WebCodecs. Affects the v0.2 codec plan. |
+| `getUserMedia` | Yes | Receivers cannot use their mic. Calibration is done by the host mic instead (v0.2). |
+| Screen Wake Lock (`navigator.wakeLock`) | Yes | Cannot keep the screen on through the API. See [Screen lock](#screen-lock). |
+| `crypto.randomUUID()` | Yes | Build the `client_id` from `crypto.getRandomValues()` instead, which works without a secure context. |
+
+What works without a secure context: `AudioContext`, `AudioBufferSourceNode`, `getOutputTimestamp()`, WebSocket, `localStorage`, WebAssembly.
+
+**v0.1 plan:** schedule each frame with `AudioBufferSourceNode.start(when)`.
+
+**Later:** evaluate free HTTPS-on-LAN options (a self-signed certificate makes phones show a warning, and there may be other approaches). Nothing that costs money. Tracked in [open-questions.md](open-questions.md).
+
+## Jitter buffer
+
+- Hold incoming frames keyed by `seq`. Network reordering is rare on a LAN, but possible.
+- The buffer holds about `buffer_ms` of audio (250 ms by default).
+- Drop any frame whose play time has already passed. Count it as late.
+- Log underruns (a frame needed but not present) and late drops. These counters feed the sync measurements in [testing.md](testing.md).
+
+## Scheduling
+
+For each frame in order:
+
+1. Validate the frame ([protocol.md](protocol.md#validation-receiver)).
+2. Convert s16le samples to float32 in an `AudioBuffer` (2 channels, 48 kHz).
+3. Compute `local_play_ms` and the matching `AudioContext` time ([clock-sync.md](clock-sync.md)).
+4. Create an `AudioBufferSourceNode`, connect it through the per-device gain node, and call `start(when)`.
+
+### Seams between frames (*proposed*, validate in spike)
+
+Scheduling every 20 ms frame at its exact computed time can leave tiny gaps or overlaps between frames when clocks disagree by a fraction of a sample. These sound like clicks. Proposed approach:
+
+- Schedule frame *n* to start exactly where frame *n − 1* ends, as long as that stays within a small tolerance of its ideal time.
+- When the error exceeds the tolerance, correct it gradually (see below). Snap only after a real discontinuity such as a reconnect.
+- If 20 ms frames still click, try larger scheduling units (40–100 ms) by joining frames before scheduling.
+
+This is open question 3 in [open-questions.md](open-questions.md).
+
+## Drift correction
+
+Every few seconds, compare the expected playback position with the actual one. Correct small drift without an audible jump:
+
+- adjust `playbackRate` slightly (±0.1%), or
+- skip or duplicate a few samples, spread out so they are inaudible.
+
+Never correct with a jump.
+
+## Volume and delay
+
+- `set_volume` drives a `GainNode` in the output path. Ramp changes over a few ms so they do not click.
+- `set_delay_offset` shifts all future scheduling by `ms`. **Positive = later.** Apply it gradually, like drift correction.
+
+## Screen lock
+
+Browsers may stop audio when a phone locks its screen. The Screen Wake Lock API would prevent that, but it needs a secure context, so it is not available on `http://`. v0.1 tells the user to keep the screen on. Other ways to keep the page awake are tracked in [open-questions.md](open-questions.md).
+
+## Constraints on the code
+
+- No runtime framework. Plain TypeScript compiled to a few small static files.
+- The output in `web/receiver/dist` is embedded in the host binary by `rust-embed`.

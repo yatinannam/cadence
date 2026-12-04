@@ -1,0 +1,45 @@
+# Roadmap
+
+Build the smallest working path first. No UI polish before v0.1 acceptance passes.
+
+## v0.1: "It plays in sync"
+
+Scope:
+
+- `cadence-cli` on Windows captures system audio and serves the receiver page and `/ws`.
+- The console prints the LAN URL and an ASCII QR code.
+- Web receiver: tap to join, clock sync, scheduled PCM playback.
+
+**Accept when:** a laptop + 2 phones (Android Chrome and iPhone Safari) play a Spotify song for 10 minutes with no audible echo. Measure by recording all devices with one phone mic ([testing.md](testing.md)). **Target: sync error < 10 ms between receivers.**
+
+### Build order
+
+| Phase | Work | Output | Done when |
+|---|---|---|---|
+| 0 | Repo, docs, licenses | This repository | Docs pushed |
+| 1a | Spike: Windows loopback capture | `spikes/wasapi-loopback/` | Open questions 1 and 2 answered in [decisions.md](decisions.md) |
+| 1b | Spike: browser scheduling over `http://` | `spikes/browser-schedule/` | Open question 3 answered: chunk size picked, click behavior known |
+| 2 | `cadence-protocol` crate, test-first | Frame encode/decode, control types, clock math, jitter buffer logic | Round-trip and simulated-jitter tests pass |
+| 3 | `cadence-host-core` + `cadence-cli` | Capture → resample → frame → broadcast. Serves embedded receiver. Prints URL + QR. | Receiver tab on the same PC plays audio |
+| 4 | Web receiver | Tap to join, sync, jitter buffer, scheduling, volume | Two tabs + one phone play without audible echo |
+| 5 | v0.1 acceptance | Measurement recordings and numbers in `docs/` | Acceptance criteria above met |
+
+The spikes come first because they can change the design: the host-plays-ahead fix depends on spike 1a, and the frame size the receiver schedules depends on spike 1b.
+
+## v0.2: "Usable by friends"
+
+- Tauri UI: QR code, device list, per-device volume and delay sliders.
+- Opus encoding. The decoder strategy is decided after the secure-context investigation.
+- **Auto calibration:** the host uses its own microphone (native, so no secure-context problem). Each receiver plays a short chirp in turn. The host measures arrival time and sends `set_delay_offset` to each receiver. This fixes Bluetooth and wired speaker lag on receivers.
+- Fix the host-plays-ahead problem ([host-audio.md](host-audio.md)).
+
+## v0.3: "Cross-platform"
+
+- Linux and macOS hosts.
+- Native Android receiver (background playback). APK via GitHub Releases.
+
+## v0.4: "Party features"
+
+- Speaker roles per device: left, right, bass (low-pass).
+- Android host via AudioPlaybackCapture.
+- Optional mDNS discovery.

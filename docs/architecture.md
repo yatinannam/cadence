@@ -1,0 +1,94 @@
+# Architecture
+
+## Components
+
+### Host (Rust)
+
+| Module | Crate | Responsibility |
+|---|---|---|
+| `capture` | `cadence-capture` | Platform loopback capture behind one trait. Windows first. |
+| `pipeline` | `cadence-host-core` | Resample to 48 kHz stereo (`rubato`), cut into 20 ms frames (960 samples per channel), stamp `play_at_us`. |
+| `clock` | `cadence-host-core` | Monotonic host clock in microseconds. Answers `time_ping`. |
+| `server` | `cadence-host-core` | One port: HTTP serves the receiver page, `/ws` carries audio and control. |
+| `cli` | `cadence-cli` | Headless host. Prints the LAN URL and an ASCII QR code. Built first. |
+| `ui` | `apps/host-tauri` | Tauri v2 window: QR code, connected devices, per-device volume and delay. v0.2. |
+
+### Web receiver (TypeScript, static)
+
+Built to `web/receiver/dist` and embedded in the host binary with `rust-embed`. Responsibilities: tap-to-join, clock sync loop, jitter buffer, scheduled playback with Web Audio. Details: [receiver.md](receiver.md).
+
+### Later
+
+- Native Android receiver (Kotlin), v0.3.
+- Linux and macOS hosts (Rust), v0.3.
+- Android host (Kotlin, AudioPlaybackCapture), v0.4.
+
+## Data flow
+
+```
+ capture thread            pipeline task                 server                     receivers
+ ──────────────            ─────────────                 ──────                     ─────────
+ OS loopback buffer ──►  resample to 48 kHz  ──►  encode frame (protocol)  ──►  /ws binary frames
+ + capture_time_us        cut 960-sample frames     broadcast to all            (one socket each)
+                          play_at_us =              receivers
+                          capture_time_us +
+                          buffer_ms * 1000
+                                                    /ws text frames  ◄──────►  hello, time_ping /
+                                                    (JSON control)              welcome, time_pong,
+                                                                                set_volume, ...
+```
+
+### Concurrency model (*proposed*)
+
+- The OS capture callback runs on its own thread. It copies samples into a bounded channel and returns immediately. It never blocks and never allocates on the hot path where avoidable.
+- A pipeline task resamples, frames, stamps, and encodes once per frame.
+- Encoded frames go to a broadcast channel. Each receiver connection has its own task that forwards frames to its socket.
+- **A slow receiver never slows anyone else.** If a receiver falls behind, its task drops frames. A late frame has no value, because its `play_at` has passed.
+
+## Repo layout
+
+```
+/
+├── CLAUDE.md                 rules for AI coding agents
+├── Cargo.toml                workspace
+├── crates/
+│   ├── protocol/             cadence-protocol: frame + control types, shared constants
+│   ├── capture/              cadence-capture: per-OS loopback capture behind one trait
+│   ├── host-core/            cadence-host-core: pipeline, clock, server (axum + ws)
+│   └── host-cli/             cadence-cli: headless host for testing (no Tauri)
+├── apps/
+│   └── host-tauri/           Tauri v2 desktop UI wrapping host-core
+├── web/
+│   └── receiver/             static HTML/TS receiver, built to web/receiver/dist
+├── spikes/                   throwaway experiments, one folder each, with README.md
+└── docs/
+```
+
+Crates use the `cadence-` prefix because `cadence` is taken on crates.io ([D-0002](decisions.md#d-0002-crate-names-use-the-cadence--prefix)).
+
+## Candidate crates
+
+Each one gets a license check and a [decisions.md](decisions.md) entry when it is actually added. Nothing below is added yet.
+
+| Crate | Purpose | Needed in |
+|---|---|---|
+| `cpal` | Audio I/O. On Windows WASAPI, an input stream on an output device should give loopback capture (*to verify* on the current version). | v0.1 |
+| `rubato` | Resampling to 48 kHz | v0.1 |
+| `tokio` | Async runtime | v0.1 |
+| `axum` (feature `ws`) | HTTP + WebSocket server | v0.1 |
+| `rust-embed` | Embed `web/receiver/dist` in the binary | v0.1 |
+| `serde`, `serde_json` | Control messages | v0.1 |
+| `qrcode` | QR code for `http://<lan-ip>:<port>` | v0.1 |
+| `local-ip-address` | Find the LAN IP | v0.1 |
+| `audiopus` or `opus` | Opus encoding | v0.2 |
+| `tauri` v2 | Desktop UI | v0.2 |
+| `mdns-sd` | Optional LAN discovery | v0.4 |
+
+## Ports and endpoints
+
+| Path | Type | Purpose |
+|---|---|---|
+| `/` | HTTP GET | Receiver page (static, embedded) |
+| `/ws` | WebSocket | Audio (binary) and control (JSON text). See [protocol.md](protocol.md). |
+
+The port number is not decided yet. It will be configurable, with a fixed default so QR codes and firewall rules stay stable.

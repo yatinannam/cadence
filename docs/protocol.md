@@ -1,0 +1,114 @@
+# Wire protocol (v1 draft)
+
+Status: **draft.** Nothing is implemented yet. The source of truth will be the `cadence-protocol` crate. This document must match it.
+
+## Transport
+
+- One WebSocket per receiver at `ws://<host-ip>:<port>/ws`.
+- **Binary frames** carry audio.
+- **Text frames** carry JSON control messages.
+- All multi-byte integers are **little-endian**.
+
+## Audio frame (binary)
+
+28-byte header followed by the payload.
+
+| Offset | Size | Field | Type | Notes |
+|---|---|---|---|---|
+| 0 | 4 | `magic` | bytes | `b"CDNC"` (`0x43 0x44 0x4E 0x43`) |
+| 4 | 1 | `version` | u8 | `1` |
+| 5 | 1 | `codec` | u8 | `0` = PCM s16le, `1` = Opus |
+| 6 | 1 | `channels` | u8 | `2` |
+| 7 | 1 | `reserved` | u8 | `0`. Senders write 0. Receivers ignore it. |
+| 8 | 4 | `sample_rate` | u32 | `48000` |
+| 12 | 4 | `seq` | u32 | +1 per frame. Wraps at 2³². |
+| 16 | 8 | `play_at_us` | u64 | When the first sample must leave the speaker, on the host clock, in µs |
+| 24 | 2 | `frame_samples` | u16 | Samples per channel. `960` = 20 ms at 48 kHz. |
+| 26 | 2 | `payload_len` | u16 | Payload length in bytes |
+| 28 | n | `payload` | bytes | Interleaved samples (L, R, L, R, ...) for PCM |
+
+### v0.1 payload: PCM s16le
+
+- Payload size: 960 samples × 2 channels × 2 bytes = **3840 bytes** per frame.
+- Bandwidth: 48000 × 2 × 2 = 192,000 B/s ≈ **1.5 Mbit/s per receiver**, plus header and WebSocket overhead. Fine for 5–10 receivers on a LAN.
+- Opus (`codec = 1`) arrives in v0.2. The decoder strategy depends on the secure-context investigation ([open-questions.md](open-questions.md)).
+
+### Validation (receiver)
+
+A receiver drops the frame and logs it if any of these fail:
+
+- frame length ≥ 28
+- `magic == b"CDNC"`
+- `version` is supported
+- `codec` is supported
+- `28 + payload_len == frame length`
+- for PCM: `payload_len == frame_samples × channels × 2`
+
+## Host clock
+
+- `play_at_us`, `t1`, and `t2` are on the host's **monotonic** clock, in microseconds.
+- The epoch is arbitrary (for example, host process start). Receivers must not treat it as wall-clock time.
+- Values stay below 2⁵³, so they are exact as JavaScript numbers.
+
+## Control messages (JSON text)
+
+Every message has a `type` field. Unknown `type` values are ignored and logged, so newer peers can add messages without breaking older ones.
+
+### Receiver → host
+
+```jsonc
+{ "type": "hello", "client_id": "uuid", "name": "Pixel 8", "kind": "browser" }
+{ "type": "time_ping", "t0": 123456.789 }   // receiver local ms, performance.now()
+```
+
+| Message | Field | Type | Notes |
+|---|---|---|---|
+| `hello` | `client_id` | string | Random UUID, stored by the receiver so reconnects keep their identity |
+| | `name` | string | Display name for the host UI |
+| | `kind` | string | `"browser"` now. `"android"` later. |
+| `time_ping` | `t0` | number | Receiver time when sent, ms (`performance.now()`) |
+
+### Host → receiver
+
+```jsonc
+{ "type": "welcome", "host_name": "Living-Room-Laptop", "buffer_ms": 250 }
+{ "type": "time_pong", "t0": 123456.789, "t1": 9876543210, "t2": 9876543250 }  // t1, t2 host µs
+{ "type": "set_volume", "value": 0.8 }        // 0.0 ..= 1.0
+{ "type": "set_delay_offset", "ms": 35 }      // per-device correction, see sign convention
+{ "type": "set_buffer", "ms": 300 }
+```
+
+| Message | Field | Type | Notes |
+|---|---|---|---|
+| `welcome` | `host_name` | string | |
+| | `buffer_ms` | integer | Host's current buffer. Informational for the receiver. |
+| `time_pong` | `t0` | number | Echoed from `time_ping`, receiver ms |
+| | `t1` | integer | Host time when the ping arrived, µs |
+| | `t2` | integer | Host time when the pong was sent, µs |
+| `set_volume` | `value` | number | `0.0 ..= 1.0`. Out-of-range values are clamped. |
+| `set_delay_offset` | `ms` | number | **Positive = this receiver plays later.** A receiver whose Bluetooth speaker adds 150 ms of lag gets `-150`. |
+| `set_buffer` | `ms` | integer | New host buffer. Receivers resize their jitter buffer. |
+
+## Session sequence
+
+```
+receiver                                    host
+   │── WebSocket connect /ws ──────────────►│
+   │── hello ──────────────────────────────►│
+   │◄────────────────────────────── welcome ─│
+   │── time_ping × ~20 (50 ms apart) ──────►│
+   │◄──────────────────────── time_pong × n ─│
+   │      (estimate offset, see clock-sync)  │
+   │◄══════════════ binary audio frames ═════│  continuous, every 20 ms
+   │── time_ping (every 2–5 s) ────────────►│
+   │◄──────────────────────────── time_pong ─│
+```
+
+Audio frames may start before the clock is synced. The receiver buffers or drops them until it has an offset.
+
+## Versioning rules
+
+- Any change to the binary header layout or field meaning bumps `version`.
+- New control message types do **not** bump the version, because unknown types are ignored.
+- Changing the meaning of an existing control field is a breaking change. Add a new field or message instead.
+- Every change to this file gets an entry in [decisions.md](decisions.md).
