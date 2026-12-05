@@ -153,3 +153,10 @@ Entry format:
 - Status: Accepted
 - Decision: `cadence-protocol` uses `serde` (with `derive`) and `serde_json` 1.x. License: MIT OR Apache-2.0 for both.
 - Reason: Standard, well-maintained JSON support for the control messages and for reading the shared test vectors in tests.
+
+## D-0020: Receiver dev tooling: TypeScript 7 and `@types/bun`, dev-only
+
+- Date: 2026-12-06
+- Status: Accepted
+- Decision: `web/receiver` has two dev dependencies: `typescript` 7 (Apache-2.0) for `tsc --noEmit` type checking, and `@types/bun` (MIT) for `bun:test` types. It has no runtime dependencies. Tests run with `bun test`. `tsconfig.json` uses `strict` and `noUncheckedIndexedAccess`, plus `skipLibCheck` so third-party type definitions cannot break the build.
+- Reason: Strict type checking catches unit and nullability mistakes in the timing code. Bun already runs TypeScript and tests natively, so nothing else is needed.

@@ -24,9 +24,13 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 
-# Receiver (planned): static files embedded into the host
+# Receiver core: tests and type check (CI runs the same)
 cd web/receiver
 bun install
+bun test
+bun run typecheck
+
+# Receiver build (planned): static files embedded into the host
 bun run build                 # outputs web/receiver/dist
 
 # Host (planned)

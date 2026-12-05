@@ -18,6 +18,12 @@
 
 Built to `web/receiver/dist` and embedded in the host binary with `rust-embed`. Responsibilities: tap-to-join, clock sync loop, jitter buffer, scheduled playback with Web Audio. Details: [receiver.md](receiver.md).
 
+Core logic lives in pure modules in `web/receiver/src/`. They never touch the DOM, `WebSocket`, or `AudioContext`, so they run under `bun test` ([D-0018](decisions.md#d-0018-split-by-runtime-rust-protocol-crate-typescript-receiver-core-shared-vectors)):
+
+| Module | Responsibility |
+|---|---|
+| `protocol.ts` | Frame decoding and host-message parsing, mirroring `cadence-protocol`. Checked against the shared vectors. |
+
 ### Later
 
 - Native Android receiver (Kotlin), v0.3.
