@@ -77,6 +77,17 @@ Steering: the per-buffer error is smoothed (EMA 0.05), because the ideal time it
 
 Tested: ±0.3 ms jitter never breaks the chain; a 5 ms lag is steered back within 1.5 ms without a resnap; 50 ppm drift is tracked within 1.5 ms over 10 minutes. Never correct with a jump except in the cases above.
 
+## Session
+
+`Session` in `web/receiver/src/session.ts` ties the pieces together. It is pure (audio output and time are injected), so it is unit-tested. `main.ts` only adapts it to the DOM and Web Audio.
+
+- **Frames:** `onFrame` rejects anything v0.1 cannot play (`codec` ≠ PCM, `channels` ≠ 2, `sampleRate` ≠ 48000) before it reaches the jitter buffer (`rejected`).
+- **Time:** `time_pong` feeds the offset estimator. Nothing plays until it has settled (20 samples).
+- **`tick()`:** for each frame the jitter buffer releases, it computes the local play time (`localPlayMs`), maps it to `AudioContext` time, asks `PlaybackChain` when to start, and plays it. If that start is less than **3 ms** ahead of `currentTime` (`UNDERRUN_MARGIN_S`), it counts an `underrun`, resets the chain, and skips the frame, so the next frame starts fresh at its own time.
+- **`outputLatency`:** not subtracted by default (open question 4 evidence: `getOutputTimestamp()` already includes it). `{ subtractOutputLatency: true }` (`?ol=1` in the page) turns it on for measurements.
+- **`reset()`:** on every reconnect, and whenever the page becomes visible again. It clears the estimator, jitter buffer, chain, and delay offset, so no stale audio plays after a screen lock.
+- **`statsSnapshot()`:** flat counters for the status panel and the `stats` message.
+
 ## Volume and delay
 
 - `set_volume` drives a `GainNode` in the output path. Ramp changes over a few ms so they do not click.
