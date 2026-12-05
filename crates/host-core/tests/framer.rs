@@ -148,3 +148,20 @@ fn gap_flushes_and_restarts() {
     // Frame 2: a new timeline from the resumed audio.
     assert_eq!(out[2].play_at_us, resume + BUFFER_US);
 }
+
+#[test]
+fn callback_jitter_without_capture_timestamps_is_not_a_gap() {
+    // Endpoints that report no capture time are stamped at callback time: chunks arrive
+    // late by up to ~10 ms, or two at once (a burst), without any real silence.
+    let offsets_us: [i64; 6] = [0, 8_000, -9_000, 12_000, 0, -10_000];
+    let input = chunks(480, 600, |k| {
+        (1_000_000 + k as i64 * 10_000 + offsets_us[k % offsets_us.len()]) as u64
+    });
+    let out = run(&mut Framer::new(250), &input);
+    assert_eq!(out.len(), 300);
+    assert!(out.windows(2).all(|w| w[1].seq == w[0].seq + 1));
+    assert!(
+        out.iter().all(|f| f.payload.iter().any(|&s| s != 0)),
+        "a padded (partly silent) frame means a false gap"
+    );
+}

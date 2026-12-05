@@ -10,7 +10,9 @@ use std::collections::VecDeque;
 use cadence_protocol::{FRAME_SAMPLES, FrameHeader, SAMPLE_RATE, encode_frame};
 
 /// A capture timestamp further than this from where the previous chunk predicts ends the run.
-pub const GAP_THRESHOLD_US: u64 = 5_000;
+/// Real silence gaps last hundreds of ms or more (WASAPI stops delivering), while endpoints
+/// without capture timestamps are stamped at callback time and jitter by ~10-20 ms.
+pub const GAP_THRESHOLD_US: u64 = 30_000;
 
 const FRAME_VALUES: usize = FRAME_SAMPLES as usize * 2; // interleaved stereo
 

@@ -39,7 +39,7 @@ Measured on the reference machine (spike 1a, [results](../spikes/wasapi-loopback
 - Loopback stops during silence, so a frame count loses real time at every pause.
 - The device clock drifts against QPC (about -12 ppm in a short measurement), so a frame count drifts even without pauses.
 
-`Framer` in `crates/host-core/src/framer.rs` implements this. Each captured chunk is an *anchor*: (sample index, capture time). A frame's first-sample time comes from the anchor of the chunk that contains it, so drift never accumulates (tested with 12 ppm over 10 minutes: within 2 µs). If a chunk's capture time is more than **5 ms** (`GAP_THRESHOLD_US`) from where the previous chunk predicts, the run ends: the partial frame is padded with silence and sent, and the next frame starts a new timeline. `seq` keeps counting across runs.
+`Framer` in `crates/host-core/src/framer.rs` implements this. Each captured chunk is an *anchor*: (sample index, capture time). A frame's first-sample time comes from the anchor of the chunk that contains it, so drift never accumulates (tested with 12 ppm over 10 minutes: within 2 µs). If a chunk's capture time is more than **30 ms** (`GAP_THRESHOLD_US`) from where the previous chunk predicts, the run ends. Real silence gaps last hundreds of milliseconds or more. Endpoints that report no capture time are stamped at callback time and jitter by 10–20 ms, which must not count as a gap (tested). When a run ends, the partial frame is padded with silence and sent, and the next frame starts a new timeline. `seq` keeps counting across runs.
 
 ## The host-plays-ahead problem
 
