@@ -228,3 +228,34 @@ async fn index_served() {
     assert!(lower.starts_with("http/1.1 200"), "{response}");
     assert!(lower.contains("content-type: text/html"), "{response}");
 }
+
+async fn connect_with_origin(
+    addr: SocketAddr,
+    origin: &str,
+) -> Result<Ws, tokio_tungstenite::tungstenite::Error> {
+    use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+    let mut request = format!("ws://{addr}/ws").into_client_request().unwrap();
+    request
+        .headers_mut()
+        .insert("Origin", origin.parse().unwrap());
+    connect_async(request).await.map(|(ws, _)| ws)
+}
+
+#[tokio::test]
+async fn cross_origin_upgrade_rejected() {
+    let (_hub, addr) = start(2).await;
+    match connect_with_origin(addr, "http://evil.example").await {
+        Err(tokio_tungstenite::tungstenite::Error::Http(resp)) => assert_eq!(resp.status(), 403),
+        Err(e) => panic!("expected HTTP 403, got {e}"),
+        Ok(_) => panic!("cross-origin page was allowed to connect"),
+    }
+}
+
+#[tokio::test]
+async fn same_origin_upgrade_accepted() {
+    let (_hub, addr) = start(2).await;
+    let mut ws = connect_with_origin(addr, &format!("http://{addr}"))
+        .await
+        .expect("same-origin page connects");
+    assert_eq!(hello(&mut ws).await["type"], "welcome");
+}

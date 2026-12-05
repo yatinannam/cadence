@@ -52,6 +52,8 @@ These apply to all code, from v0.1 on:
 - **Validate every binary frame** on the receiver: magic, version, codec, and `payload_len` against the actual frame length. Drop invalid frames. Never index past the buffer.
 - **Bound every JSON control message** the host accepts: maximum text frame size, known `type` values only, numeric ranges checked. Unknown or malformed messages are dropped and logged, never trusted.
 - **Bind deliberately.** The server listens on the LAN interface it advertises, and the bound address is printed at startup.
+- **Refuse cross-origin WebSockets.** A browser handshake whose `Origin` does not match the `Host` it connects to gets HTTP 403. Without this, any web page open on a LAN device could open `/ws` and send this computer's audio anywhere. Non-browser clients send no `Origin` and are allowed. (Implemented in `crates/host-core/src/server.rs`.)
+- **Never print untrusted text raw.** Receiver names have control characters stripped, and error text is escaped before it reaches the terminal, so a name cannot inject terminal escape sequences.
 - **No secrets in the repo.** No tokens, keys, or personal data in code, docs, tests, or fixtures.
 - **Dependencies:** license and maintenance check before adding (see [CONTRIBUTING.md](CONTRIBUTING.md)). Automated advisory scanning in CI is planned.
 
@@ -59,7 +61,7 @@ These apply to all code, from v0.1 on:
 
 Tracked in [docs/open-questions.md](docs/open-questions.md):
 
-- A per-session random token embedded in the QR code URL, required to open `/ws`.
+- A per-session random token embedded in the QR code URL, required to open `/ws`. The `Origin` check stops ordinary cross-site pages, but not DNS rebinding (an attacker's domain made to resolve to the host's LAN address, so `Origin` and `Host` match). The token closes that gap.
 - A cap on concurrent receivers and per-connection rate limits.
 - HTTPS on the LAN (self-signed or other free options). This also unlocks secure-context browser APIs.
 - Per-application capture (Windows process loopback) so only the chosen app's audio leaves the host.

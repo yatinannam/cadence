@@ -10,7 +10,7 @@ use axum::Router;
 use axum::body::Bytes;
 use axum::extract::State;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use cadence_protocol::{
@@ -75,6 +75,34 @@ pub async fn serve(listener: tokio::net::TcpListener, hub: Arc<Hub>) -> std::io:
     axum::serve(listener, router(hub)).await
 }
 
+/// Browsers always send `Origin` on a WebSocket handshake. Accept only a page served by
+/// this host (Origin matches Host), so a web page from elsewhere cannot open `/ws` and
+/// stream this computer's audio out. Non-browser clients send no Origin and are allowed.
+fn same_origin(headers: &HeaderMap) -> bool {
+    let Some(origin) = headers.get(header::ORIGIN) else {
+        return true;
+    };
+    let Some(host) = headers.get(header::HOST).and_then(|h| h.to_str().ok()) else {
+        return false;
+    };
+    origin
+        .to_str()
+        .map(|o| o == format!("http://{host}") || o == format!("https://{host}"))
+        .unwrap_or(false)
+}
+
+/// Receiver names end up in the host's terminal: drop control characters (ANSI escapes,
+/// newlines) so a name cannot rewrite the console.
+pub(crate) fn sanitize_name(name: &str) -> String {
+    let cleaned: String = name.chars().filter(|c| !c.is_control()).collect();
+    let trimmed = cleaned.trim();
+    if trimmed.is_empty() {
+        "unnamed".to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
 /// Holds one receiver slot; releases it when dropped (also if the upgrade never completes).
 struct Slot(Arc<Hub>);
 
@@ -84,7 +112,14 @@ impl Drop for Slot {
     }
 }
 
-async fn ws_handler(State(hub): State<Arc<Hub>>, ws: WebSocketUpgrade) -> Response {
+async fn ws_handler(
+    State(hub): State<Arc<Hub>>,
+    headers: HeaderMap,
+    ws: WebSocketUpgrade,
+) -> Response {
+    if !same_origin(&headers) {
+        return (StatusCode::FORBIDDEN, "cross-origin WebSocket refused").into_response();
+    }
     let max = hub.config.max_receivers;
     let mut current = hub.receivers.load(Ordering::SeqCst);
     loop {
@@ -131,7 +166,7 @@ async fn handle(mut socket: WebSocket, slot: Slot) {
                 };
                 let reply = match parse_receiver_message(text.as_str()) {
                     Ok(Some(ReceiverMessage::Hello { name: n, .. })) => {
-                        name = n;
+                        name = sanitize_name(&n);
                         println!("[join] {name} ({} connected)", hub.receiver_count());
                         Some(HostMessage::Welcome {
                             host_name: hub.config.host_name.clone(),
@@ -149,7 +184,7 @@ async fn handle(mut socket: WebSocket, slot: Slot) {
                     }
                     Ok(Some(ReceiverMessage::Unknown)) | Ok(None) => None,
                     Err(e) => {
-                        println!("[ignored] {name}: {e}");
+                        println!("[ignored] {name}: {}", e.to_string().escape_debug());
                         None
                     }
                 };
@@ -163,4 +198,16 @@ async fn handle(mut socket: WebSocket, slot: Slot) {
     }
     println!("[leave] {name}");
     drop(slot);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::sanitize_name;
+
+    #[test]
+    fn names_lose_control_characters() {
+        assert_eq!(sanitize_name("Pixel\u{1b}[2J 8\n"), "Pixel[2J 8");
+        assert_eq!(sanitize_name("\u{7}"), "unnamed");
+        assert_eq!(sanitize_name("  Den  "), "Den");
+    }
 }

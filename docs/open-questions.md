@@ -37,6 +37,7 @@ Resolve in order. When a question is answered, move it to [decisions.md](decisio
 
 - Why it matters: v0.1 lets anyone on the LAN listen ([SECURITY.md](../SECURITY.md)).
 - Proposal: a random token in the QR code URL, required to open `/ws`. It costs nothing for users who scan the QR code.
+- **Update (2026-12-06):** a security review of the server flagged cross-site WebSocket hijacking. The host now refuses handshakes whose `Origin` does not match `Host` (403). A token is still needed against DNS rebinding. Raised priority: do it before v0.2.
 
 ### 8. Keeping phones awake without the Wake Lock API
 
