@@ -53,17 +53,38 @@ Other readings, all receivers:
 | Min RTT | 0.19–0.38 ms (same machine) |
 | Seam mode start-up | 7 resnaps in the first 2 s while the offset estimate settled, then none |
 
-### Android Chrome
+### Android Chrome (2026-12-05)
 
-*Pending.* Needs a listening test on the phone (see [Android test](#android-test)).
+Setup: Chrome on the maintainer's Android phone, over home Wi-Fi, at `http://192.168.0.6:8787/`, with built-in speaker. Five sessions, about 15 s each. Steady state:
 
-## Conclusions so far
+| Config | Seam error mean (samples) | Seam error max (samples) | Seams > 1 sample | Late | Resnaps | Chain error max |
+|---|---|---|---|---|---|---|
+| `exact`, 20 ms | 2.1–2.6 | 7.9–13.6 | 64–74% | 0 (1 at start) | – | – |
+| `exact`, 100 ms | 2.9–3.3 | 6.9–7.2 | 67–86% | 0 | – | – |
+| `seam`, 20 ms | – (chained: no gap or overlap) | – | – | 0 (1 at start) | **0** | **0.12–0.21 ms** |
+
+| Reading | Value |
+|---|---|
+| `isSecureContext` / Wake Lock API | `false` / absent |
+| `sampleRate` | 48000 |
+| `baseLatency` / `outputLatency` | 4 ms / 32–40 ms (screen on) |
+| `pipelineMs` (from `getOutputTimestamp()`) | 33.5–38 ms, close to `baseLatency + outputLatency` (36–44 ms) |
+| Min RTT over Wi-Fi | 2.5–4.3 ms |
+| Offset estimate | moved about 0.3 ms over a minute |
+
+**Listening:** the listener heard a steady tone ("hmmmm") in every mode, with audible differences between modes. They did not give a per-mode description.
+
+**Screen lock** (one session, `100 ms` / `exact` / subtract outputLatency): when the page went hidden, `outputLatency` dropped from 32 to 16 ms, and the computed timeline jumped by up to 2196 samples (46 ms). The page sent one more report while hidden, then its WebSocket closed. Whether audio kept playing during the lock was not reported.
+
+## Conclusions
 
 1. **Do not schedule each unit at its own computed time.** The computed time jitters by a few samples from unit to unit, because the `getOutputTimestamp()` mapping itself jitters. Each seam then becomes a small gap or overlap: 50 discontinuities per second at 20 ms, 10 at 100 ms. A bigger unit only lowers the rate. It does not fix it.
 2. **Chain units end to start.** Seam mode leaves no gaps by construction, and stayed within 0.4 ms of the computed timeline with zero resnaps. With chaining, the unit size no longer creates seams, so 20 ms units are fine.
 3. **Correct drift gradually.** A real receiver must steer the chain toward the computed timeline with a tiny `playbackRate` change, and resnap only after a real gap (silence on the host, a reconnect). Also wait for the offset estimate to settle before starting playback, to avoid the start-up resnaps.
-4. **`getOutputTimestamp()` seems to include output latency already** on Chrome/Windows (`pipelineMs ≈ baseLatency + outputLatency`). If so, also subtracting `outputLatency` double-counts it. This needs an acoustic measurement to confirm (open question 4).
+4. **`getOutputTimestamp()` seems to include output latency already**, on both Chrome/Windows and Chrome/Android (`pipelineMs ≈ baseLatency + outputLatency`). If so, also subtracting `outputLatency` double-counts it. This needs an acoustic measurement to confirm (open question 4).
 5. **No Wake Lock API over `http://`**, as expected.
+6. **Screen lock breaks the session on Android Chrome.** The socket closed within seconds of the page going hidden, and `outputLatency` changed while hidden. v0.1 must tell users to keep the screen on, and the receiver must reconnect and resync cleanly when the page becomes visible again.
+7. Results match across laptop and Android, so they do not look like a quirk of one platform.
 
 ## Android test
 

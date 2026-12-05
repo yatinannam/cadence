@@ -16,18 +16,11 @@ Resolve in order. When a question is answered, move it to [decisions.md](decisio
 - Why it matters: spike 1a rendered peak 0.05 and captured peak 0.486 (+19.8 dB), with a gain ramp in the first second. If Windows audio enhancements (APOs such as loudness equalization) sit before the loopback tap, receivers get processed audio, and loud music could clip.
 - How: repeat spike 1a with Settings > System > Sound > Speakers > Audio enhancements turned off. If the gain disappears, document the setting for hosts.
 
-### 3. Best browser scheduling approach without a secure context
-
-- Why it matters: clicks and gaps between frames are audible.
-- Check click and gap artifacts with `AudioBufferSourceNode` at 20 ms chunks. Try 40–100 ms chunks if needed. Test the seam-joining approach in [receiver.md](receiver.md#seams-between-frames).
-- How: spike 1b (`spikes/browser-schedule/`), on Android Chrome.
-- **Evidence so far (2026-12-05, Chrome on Windows):** scheduling each frame at its own time leaves gaps or overlaps of 2–3 samples (up to ~15) at most seams, whatever the unit size. Chaining has none and stays within 0.4 ms of the timeline. Adopted as [D-0017](decisions.md#d-0017-receiver-chains-buffers-end-to-start-never-schedules-each-frame-at-its-own-time). Still open until an Android Chrome listening test confirms it.
-
 ### 4. Does `getOutputTimestamp()` already include output latency?
 
 - Why it matters: subtracting `outputLatency` on top of it might double-count, shifting each device by its own output latency.
 - How: measure with the click-track method ([testing.md](testing.md)) with and without the `outputLatency` term, on each target browser.
-- **Evidence so far (2026-12-05, Chrome on Windows, spike 1b):** the render-to-speaker delay implied by `getOutputTimestamp()` was 40–58 ms, close to `baseLatency + outputLatency` (50–58 ms). This suggests `getOutputTimestamp()` already includes output latency, so subtracting `outputLatency` again would double-count. Not yet confirmed acoustically.
+- **Evidence so far (2026-12-05, Chrome on Windows, spike 1b):** the render-to-speaker delay implied by `getOutputTimestamp()` was 40–58 ms, close to `baseLatency + outputLatency` (50–58 ms). This suggests `getOutputTimestamp()` already includes output latency, so subtracting `outputLatency` again would double-count. Android Chrome showed the same: 33.5–38 ms against 36–44 ms. Not yet confirmed acoustically.
 
 ### 5. Free HTTPS-on-LAN options and their UX on Android and iOS
 
@@ -49,6 +42,7 @@ Resolve in order. When a question is answered, move it to [decisions.md](decisio
 - Why it matters: browsers may stop audio when the screen locks, and Wake Lock needs a secure context.
 - How: test what actually happens on Android Chrome when the screen locks during playback (spike 1b, step 4). Evaluate workarounds.
 - **Confirmed (2026-12-05, spike 1b):** over `http://`, `isSecureContext` is `false` and `navigator.wakeLock` does not exist.
+- **Observed on Android Chrome (2026-12-05):** when the screen locked, the page went hidden, `outputLatency` dropped from 32 to 16 ms, and the WebSocket closed within seconds. v0.1 tells users to keep the screen on. The receiver must reconnect and resync when the page becomes visible again. Workarounds for a locked screen are still open.
 
 ### 9. Receiver `dist`: committed, or built during the Rust build?
 
@@ -74,3 +68,4 @@ Resolve in order. When a question is answered, move it to [decisions.md](decisio
 | Project name | [D-0001](decisions.md#d-0001-project-name-is-cadence): Cadence |
 | 1. Does muting the endpoint silence WASAPI loopback? | No. [D-0014](decisions.md#d-0014-endpoint-mute-does-not-affect-loopback-v01-host-stays-muted). Follow-up: question 1b. |
 | 2. Does `cpal` loopback give stable 48 kHz frames? | Yes: 48 kHz F32 stereo, 10 ms period. Callbacks stop during silence. [D-0013](decisions.md#d-0013-use-cpal-018-for-windows-loopback-capture), [D-0015](decisions.md#d-0015-stamp-play_at-from-capture-timestamps-loopback-stops-during-silence) |
+| 3. Best browser scheduling without a secure context | Chain buffers end to start, never schedule each frame at its own time. 20 ms units are fine. [D-0017](decisions.md#d-0017-receiver-chains-buffers-end-to-start-never-schedules-each-frame-at-its-own-time) |

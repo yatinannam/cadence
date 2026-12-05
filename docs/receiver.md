@@ -53,7 +53,7 @@ Decided approach ([D-0017](decisions.md#d-0017-receiver-chains-buffers-end-to-st
 - Wait for the clock offset estimate to settle before starting playback. Starting too early caused a few resnaps in the spike.
 - With chaining, the unit size does not create seams, so 20 ms units are fine.
 
-Android Chrome listening confirmation is still pending (open question 3 in [open-questions.md](open-questions.md)).
+Android Chrome showed the same: per-frame times were off by 2–3 samples (up to 13.6), and chained playback stayed within 0.21 ms.
 
 ## Drift correction
 
@@ -71,7 +71,7 @@ Never correct with a jump.
 
 ## Screen lock
 
-Browsers may stop audio when a phone locks its screen. The Screen Wake Lock API would prevent that, but it needs a secure context, so it is not available on `http://` (confirmed in spike 1b: `navigator.wakeLock` does not exist). v0.1 tells the user to keep the screen on. Other ways to keep the page awake are tracked in [open-questions.md](open-questions.md).
+Browsers may stop audio when a phone locks its screen. The Screen Wake Lock API would prevent that, but it needs a secure context, so it is not available on `http://` (confirmed in spike 1b: `navigator.wakeLock` does not exist). v0.1 tells the user to keep the screen on. On Android Chrome, locking the screen closed the WebSocket within seconds, and `outputLatency` changed while the page was hidden (spike 1b). So when the page becomes visible again, the receiver must reconnect, resync the clock, re-read `outputLatency`, and resnap. Other ways to keep the page awake are tracked in [open-questions.md](open-questions.md).
 
 ## Constraints on the code
 
