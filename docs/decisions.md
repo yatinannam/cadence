@@ -183,6 +183,7 @@ Entry format:
 - Status: Accepted
 - Decision: `web/receiver/dist` stays git-ignored. Build it with `bun run build` before building `cadence`. `cadence-host-core` embeds it with `rust-embed` (`debug-embed` feature, `allow_missing = true`). When it is missing, `/` serves a page that says how to build it. CI builds the receiver before the Windows Rust job. Resolves open question 9.
 - Reason: Committed build output goes stale and bloats diffs. Running bun from `build.rs` would make every Rust build depend on bun. `allow_missing` keeps Rust tests and Linux CI independent of the receiver build.
+- Update (2026-12-06): rust-embed only tracks files that existed when the crate compiled, so a host built before `bun run build` kept serving the fallback page. `crates/host-core/build.rs` now tells cargo to re-run when `web/receiver/dist` changes (or its parent, while `dist` does not exist), so rebuilding `cadence` always picks up a new receiver build.
 
 ## D-0024: Host server: one broadcast hub, explicit limits, `stats` message
 
