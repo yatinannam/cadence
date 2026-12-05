@@ -1,6 +1,6 @@
 # Development setup
 
-> The repository contains docs only so far. The commands below are the **planned** workflow. Update this file when the workspace is scaffolded.
+> The Rust workspace exists (`cadence-protocol` so far). Commands marked *planned* belong to crates and apps that do not exist yet.
 
 ## Prerequisites
 
@@ -16,23 +16,24 @@ All free. Nothing needs an account with a card.
 
 Reference machine: Windows 11, Intel Core Ultra 5 225U, 16 GB RAM, integrated graphics. Keep builds light: avoid heavy build-time dependencies, and prefer `cargo check` and `cargo test -p <crate>` during iteration.
 
-## Planned commands
+## Commands
 
 ```sh
-# Receiver (static files embedded into the host)
+# Rust workspace: quality gates (CI runs the same)
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+
+# Receiver (planned): static files embedded into the host
 cd web/receiver
 bun install
 bun run build                 # outputs web/receiver/dist
 
-# Host
-cargo build -p cadence-cli
+# Host (planned)
 cargo run -p cadence-cli      # prints LAN URL + ASCII QR code
-
-# Quality gates (CI runs the same)
-cargo fmt --all --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
 ```
+
+Frame test vectors live in `crates/protocol/vectors/frames.json`. To change them, edit and run `python crates/protocol/vectors/gen_frames.py crates/protocol/vectors/frames.json`. The generator is independent of both decoders on purpose.
 
 ## Network setup for testing
 

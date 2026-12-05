@@ -1,0 +1,13 @@
+[package]
+name = "cadence-protocol"
+version = "0.1.0"
+description = "Cadence wire format: audio frames and control messages"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dev-dependencies]
+serde = { version = "1", features = ["derive"] } # MIT OR Apache-2.0
+serde_json = "1" # MIT OR Apache-2.0

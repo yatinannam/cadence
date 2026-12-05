@@ -6,6 +6,7 @@
 
 | Module | Crate | Responsibility |
 |---|---|---|
+| `protocol` | `cadence-protocol` | Wire format: frame encode/decode (**implemented**), control messages. Shared test vectors in `crates/protocol/vectors/`. |
 | `capture` | `cadence-capture` | Platform loopback capture behind one trait. Windows first. |
 | `pipeline` | `cadence-host-core` | Resample to 48 kHz stereo (`rubato`), cut into 20 ms frames (960 samples per channel), stamp `play_at_us`. |
 | `clock` | `cadence-host-core` | Monotonic host clock in microseconds. Answers `time_ping`. |

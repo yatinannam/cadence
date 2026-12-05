@@ -1,0 +1,98 @@
+{
+  "_comment": "CDNC v1 frame test vectors. Read by crates/protocol/tests and web/receiver/test. Generated independently of both decoders; see docs/protocol.md.",
+  "valid": [
+    {
+      "name": "pcm16_two_samples",
+      "hex": "43444e430100020080bb00000700000087d6120000000000020008000100ffffff7f0080",
+      "decode_only": false,
+      "header": {
+        "codec": 0,
+        "channels": 2,
+        "sample_rate": 48000,
+        "seq": 7,
+        "play_at_us": 1234567,
+        "frame_samples": 2
+      },
+      "payload_hex": "0100ffffff7f0080"
+    },
+    {
+      "name": "seq_max_safe_timestamp",
+      "hex": "43444e430100020080bb0000ffffffffffffffffffff1f000100040000000000",
+      "decode_only": false,
+      "header": {
+        "codec": 0,
+        "channels": 2,
+        "sample_rate": 48000,
+        "seq": 4294967295,
+        "play_at_us": 9007199254740991,
+        "frame_samples": 1
+      },
+      "payload_hex": "00000000"
+    },
+    {
+      "name": "opus_payload_not_size_checked",
+      "hex": "43444e430101020080bb000001000000204e000000000000c0030300010203",
+      "decode_only": false,
+      "header": {
+        "codec": 1,
+        "channels": 2,
+        "sample_rate": 48000,
+        "seq": 1,
+        "play_at_us": 20000,
+        "frame_samples": 960
+      },
+      "payload_hex": "010203"
+    },
+    {
+      "name": "reserved_byte_ignored",
+      "hex": "43444e43010002ff80bb00000700000087d6120000000000020008000100ffffff7f0080",
+      "decode_only": true,
+      "header": {
+        "codec": 0,
+        "channels": 2,
+        "sample_rate": 48000,
+        "seq": 7,
+        "play_at_us": 1234567,
+        "frame_samples": 2
+      },
+      "payload_hex": "0100ffffff7f0080"
+    }
+  ],
+  "invalid": [
+    {
+      "name": "too_short",
+      "hex": "43444e430100020080bb00000700000087d6120000000000020008",
+      "error": "too_short"
+    },
+    {
+      "name": "bad_magic",
+      "hex": "4d53504b0100020080bb00000700000087d6120000000000020008000100ffffff7f0080",
+      "error": "bad_magic"
+    },
+    {
+      "name": "unsupported_version",
+      "hex": "43444e430200020080bb00000700000087d6120000000000020008000100ffffff7f0080",
+      "error": "unsupported_version"
+    },
+    {
+      "name": "unsupported_codec",
+      "hex": "43444e430102020080bb00000700000087d6120000000000020008000100ffffff7f0080",
+      "error": "unsupported_codec"
+    },
+    {
+      "name": "length_mismatch",
+      "hex": "43444e430100020080bb00000700000087d6120000000000020008000100ffffff7f",
+      "error": "length_mismatch"
+    },
+    {
+      "name": "pcm_size_mismatch",
+      "hex": "43444e430100020080bb00000700000087d6120000000000030008000100ffffff7f0080",
+      "error": "pcm_size_mismatch"
+    },
+    {
+      "name": "timestamp_out_of_range",
+      "hex": "43444e430100020080bb0000070000000000000000002000020008000100ffffff7f0080",
+      "error": "timestamp_out_of_range"
+    }
+  ]
+}

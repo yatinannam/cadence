@@ -1,6 +1,6 @@
 # Wire protocol (v1 draft)
 
-Status: **draft.** Nothing is implemented yet. The source of truth will be the `cadence-protocol` crate. This document must match it.
+Status: **v1, implemented** in the `cadence-protocol` crate (`crates/protocol/src/`), which is the source of truth. This document must match it. Shared test vectors in `crates/protocol/vectors/` are checked by both the Rust and the TypeScript test suites ([D-0018](decisions.md#d-0018-split-by-runtime-rust-protocol-crate-typescript-receiver-core-shared-vectors)).
 
 ## Transport
 
@@ -42,13 +42,16 @@ A receiver drops the frame and logs it if any of these fail:
 - `version` is supported
 - `codec` is supported
 - `28 + payload_len == frame length`
+- `play_at_us ≤ 2⁵³ − 1`
 - for PCM: `payload_len == frame_samples × channels × 2`
+
+The reserved byte is ignored. Errors have stable names, shared by both decoders and the test vectors: `too_short`, `bad_magic`, `unsupported_version`, `unsupported_codec`, `length_mismatch`, `timestamp_out_of_range`, `pcm_size_mismatch`. The encoder also rejects `payload_too_large` (more than 65,535 bytes).
 
 ## Host clock
 
 - `play_at_us`, `t1`, and `t2` are on the host's **monotonic** clock, in microseconds.
 - The epoch is arbitrary (for example, host process start). Receivers must not treat it as wall-clock time.
-- Values stay below 2⁵³, so they are exact as JavaScript numbers.
+- Values must be at most 2⁵³ − 1, so they are exact as JavaScript numbers. Encoders and decoders reject larger values (`timestamp_out_of_range`).
 
 ## Control messages (JSON text)
 
