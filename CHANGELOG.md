@@ -16,3 +16,6 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `cadence-protocol` crate: CDNC v1 frame encode/decode and control messages, with shared test vectors.
 - Receiver core (`web/receiver/src/`): frame and host-message decoding, clock offset estimator, jitter buffer, playback chain.
 - CI on GitHub Actions: Rust fmt, clippy, tests; receiver tests and type check.
+- `cadence` host (Windows): captures system audio (48 kHz devices), serves the receiver page and `/ws` on port 48000, prints the URL and a QR code. `--test-signal click|tone` for sync tests.
+- Receiver page: tap to join, clock sync, chained playback with drift steering, automatic reconnect, debug stats.
+- Security: the host refuses cross-origin and non-IP-`Host` WebSocket handshakes, and strips control characters from receiver names.

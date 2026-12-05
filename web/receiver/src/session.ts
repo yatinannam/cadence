@@ -10,6 +10,8 @@ import { type Frame, type HostMessage, SAMPLE_RATE, timePingMessage } from "./pr
 export interface AudioOut {
   /** AudioContext.currentTime, seconds. */
   currentTimeS(): number;
+  /** True once the output clock runs and its timestamps are valid. Nothing is scheduled before. */
+  isRunning(): boolean;
   /** performance.now() milliseconds to AudioContext seconds. */
   contextTimeForMs(localMs: number): number;
   outputLatencyMs(): number;
@@ -79,7 +81,7 @@ export class Session {
   /** Schedule every buffered frame that is still on time. */
   tick(): void {
     const offsetMs = this.estimator.offsetMs;
-    if (offsetMs === null) return;
+    if (offsetMs === null || !this.out.isRunning()) return;
     const latencyMs = this.options.subtractOutputLatency ? this.out.outputLatencyMs() : 0;
     for (;;) {
       const frame = this.jitter.next((this.nowMs() + offsetMs) * 1000);

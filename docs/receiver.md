@@ -97,6 +97,19 @@ Tested: ±0.3 ms jitter never breaks the chain; a 5 ms lag is steered back withi
 
 Browsers may stop audio when a phone locks its screen. The Screen Wake Lock API would prevent that, but it needs a secure context, so it is not available on `http://` (confirmed in spike 1b: `navigator.wakeLock` does not exist). v0.1 tells the user to keep the screen on. On Android Chrome, locking the screen closed the WebSocket within seconds, and `outputLatency` changed while the page was hidden (spike 1b). So when the page becomes visible again, the receiver must reconnect, resync the clock, re-read `outputLatency`, and resnap. Other ways to keep the page awake are tracked in [open-questions.md](open-questions.md).
 
+## The page
+
+`web/receiver/index.html` plus `src/main.ts` (bundled to `dist/main.js` by `bun run build`). `main.ts` is only glue; all timing logic is in `Session`.
+
+- **Join:** one large button. The tap creates the `AudioContext` (48 kHz when the browser allows), resumes it, and opens `ws://<host>/ws`.
+- **Audio clock gate:** nothing is scheduled until the audio clock runs and `getOutputTimestamp()` returns real values (`AudioOut.isRunning()`). Without this, the first second mixed two time mappings and caused 26 resnaps in the end-to-end check; with it, 0.
+- **Sync:** hello, a burst of 20 pings 50 ms apart, then 5 pings every 3 s.
+- **Reconnect:** when the socket closes, reconnect after 1 s, backing off to 5 s, and reset the session. When the page becomes visible again: reconnect if the socket is gone, otherwise reset and resync (20 pings).
+- **Status panel:** state, host name, and counters, all set with `textContent` (names are untrusted).
+- **URL flags:** `?debug=1` sends `stats` to the host every 2 s (printed as `[stats]`). `?ol=1` subtracts `outputLatency`. `?name=…` overrides the device name. `?auto=1` joins without a tap where autoplay is allowed (headless tests).
+
+End-to-end check (2026-12-06, reference machine, `cadence --test-signal tone`, headless Chrome at the LAN URL with `?debug=1`): after start-up (38 frames late while syncing, 3 underruns as the first frames were too close to play), steady state scheduled 100 frames per 2 s with 0 underruns, 0 resnaps, 0 missing, and 0 chunks dropped on the host.
+
 ## Constraints on the code
 
 - No runtime framework. Plain TypeScript compiled to a few small static files.

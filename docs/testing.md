@@ -55,6 +55,7 @@ From [roadmap.md](roadmap.md): the muted Windows host streams a Spotify song to 
 | Job | Steps |
 |---|---|
 | `rust` | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` |
-| `receiver` | in `web/receiver`: `bun install --frozen-lockfile`, `bun test`, `bun run typecheck` |
+| `receiver` | in `web/receiver`: `bun install --frozen-lockfile`, `bun test`, `bun run typecheck`, `bun run build` |
+| `windows` | build the receiver, then `cargo clippy` and `cargo test` on `windows-latest`, so the WASAPI capture code (Windows-only) is compiled and linted |
 
 Spikes are not built in CI. Dependency license and advisory checks (for example `cargo-deny`) are planned.

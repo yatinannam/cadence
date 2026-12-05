@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cadence</title>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+  body { margin: 0 auto; padding: 20px; max-width: 520px; }
+  h1 { margin: 0 0 4px; font-size: 28px; }
+  #host { margin: 0 0 20px; opacity: 0.75; }
+  button { width: 100%; padding: 28px; font-size: 26px; border-radius: 14px; border: none; background: #2563eb; color: #fff; }
+  button:disabled { background: #64748b; }
+  #state { margin: 18px 0 6px; font-size: 20px; font-weight: 600; }
+  #hint { margin: 0 0 18px; opacity: 0.75; }
+  pre { font-size: 12px; padding: 10px; border-radius: 8px; background: rgba(127, 127, 127, 0.15); white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>Cadence</h1>
+<p id="host">Connecting to the host…</p>
+<button id="join">Tap to join</button>
+<p id="state">Not joined</p>
+<p id="hint">Keep this screen on while playing.</p>
+<pre id="stats"></pre>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

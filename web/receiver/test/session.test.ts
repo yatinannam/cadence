@@ -7,9 +7,11 @@ const TRUTH_MS = 5000; // host clock = receiver clock + 5 s
 class FakeOut implements AudioOut {
   now = 0;
   latencyMs = 40;
+  running = true;
   volume: number | null = null;
   played: { seq: number; whenS: number; rate: number }[] = [];
   currentTimeS() { return this.now; }
+  isRunning() { return this.running; }
   contextTimeForMs(localMs: number) { return localMs / 1000; }
   outputLatencyMs() { return this.latencyMs; }
   setVolume(value: number) { this.volume = value; }
@@ -142,6 +144,18 @@ describe("Session", () => {
     const snap = session.statsSnapshot();
     for (const key of ["late", "missing", "underruns", "offsetMs", "scheduled", "rejected"]) expect(key in snap).toBe(true);
     for (const v of Object.values(snap)) expect(v === null || ["number", "string", "boolean"].includes(typeof v)).toBe(true);
+  });
+
+  test("waits for the audio clock to run", () => {
+    pongs(session, 20);
+    out.running = false;
+    session.onFrame(frame(0, 6_250_000));
+    session.tick();
+    expect(out.played).toEqual([]);
+    out.running = true;
+    session.tick();
+    expect(out.played).toHaveLength(1);
+    expect(out.played[0]!.whenS).toBeCloseTo(1.25, 9);
   });
 
   test("welcome is remembered", () => {

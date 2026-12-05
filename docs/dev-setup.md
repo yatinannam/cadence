@@ -30,8 +30,8 @@ bun install
 bun test
 bun run typecheck
 
-# Receiver build (planned): static files embedded into the host
-bun run build                 # outputs web/receiver/dist
+# Receiver build: static files embedded into the host
+bun run build                 # outputs web/receiver/dist (index.html, main.js)
 
 # Host
 cargo run -p cadence-cli --release   # binary: target/release/cadence(.exe)

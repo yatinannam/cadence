@@ -33,3 +33,22 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun test
       - run: bun run typecheck
+      - run: bun run build
+
+  windows:
+    name: Windows (receiver build, clippy, test)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      - name: Build the receiver page (embedded by cadence-host-core)
+        working-directory: web/receiver
+        run: |
+          bun install --frozen-lockfile
+          bun run build
+      - name: Install stable toolchain
+        run: |
+          rustup toolchain install stable --profile minimal -c clippy
+          rustup default stable
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
