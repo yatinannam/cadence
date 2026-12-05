@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cadence spike 1b</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 16px; max-width: 640px; }
+  label { display: block; margin: 8px 0; }
+  select { font-size: 16px; }
+  button { font-size: 26px; padding: 22px; width: 100%; margin: 12px 0; }
+  pre { font-size: 12px; background: #f3f3f3; padding: 8px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>Cadence spike 1b</h1>
+<p>Browser scheduling test. Listen for clicks or crackle on the <b>sine</b> source. Change a setting, then tap Join again.</p>
+<label>Source
+  <select id="source"><option value="sine">sine (hear seam clicks)</option><option value="click">click (hear echo between devices)</option></select>
+</label>
+<label>Scheduling unit
+  <select id="unit"><option value="20">20 ms</option><option value="40">40 ms</option><option value="100">100 ms</option></select>
+</label>
+<label>Mode
+  <select id="mode"><option value="exact">exact: each unit at its own computed time</option><option value="seam">seam: chain units end to start</option></select>
+</label>
+<label><input type="checkbox" id="ol"> subtract outputLatency</label>
+<button id="join">Tap to join</button>
+<pre id="out">not joined</pre>
+
+<script>
+// Spike 1b receiver. Throwaway code. Plain JS on purpose.
+const $ = (id) => document.getElementById(id);
+const q = new URLSearchParams(location.search);
+for (const k of ["source", "unit", "mode"]) if (q.get(k)) $(k).value = q.get(k);
+$("ol").checked = q.get("ol") === "1";
+
+const SR = 48000;
+let ctx, gain, ws, cfg;
+let offsetMs = null;
+const syncSamples = [];
+const pending = new Map(); // seq -> { playAtUs, pcm, n }
+let nextUnitSeq = null;
+let prevEnd = null;
+let timers = [];
+
+const st = newStats();
+function newStats() {
+  return { frames: 0, invalid: 0, scheduled: 0, late: 0, resnaps: 0, seamN: 0, seamAbsSum: 0, seamAbsMax: 0,
+           seamOver1: 0, chainErrMaxMs: 0, leadMinMs: Infinity, hiddenEvents: 0 };
+}
+
+function uuid() {
+  const b = crypto.getRandomValues(new Uint8Array(16)); // randomUUID() needs a secure context
+  b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+  const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+function deviceName() {
+  const ua = navigator.userAgent;
+  const os = /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iOS" : /Windows/.test(ua) ? "Windows" : "Other";
+  const br = /Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "?";
+  return q.get("name") || `${os}-${br}`;
+}
+
+async function join() {
+  for (const t of timers) clearInterval(t);
+  timers = [];
+  if (ws) ws.close();
+  if (ctx) await ctx.close();
+  Object.assign(st, newStats());
+  offsetMs = null; syncSamples.length = 0; pending.clear(); nextUnitSeq = null; prevEnd = null;
+  cfg = { source: $("source").value, unit: Number($("unit").value), mode: $("mode").value, ol: $("ol").checked };
+
+  try { ctx = new AudioContext({ sampleRate: SR }); } catch { ctx = new AudioContext(); }
+  await ctx.resume();
+  gain = ctx.createGain();
+  gain.gain.value = 0.5;
+  gain.connect(ctx.destination);
+
+  ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.binaryType = "arraybuffer";
+  ws.onopen = () => {
+    ws.send(JSON.stringify({ type: "hello", client_id: uuid(), name: deviceName(), kind: "browser", source: cfg.source }));
+    burst(20, 50);
+    timers.push(setInterval(() => burst(5, 50), 3000));
+    timers.push(setInterval(report, 2000));
+  };
+  ws.onmessage = (e) => (typeof e.data === "string" ? onControl(JSON.parse(e.data)) : onFrame(e.data));
+  ws.onclose = () => { $("out").textContent += "\nsocket closed"; };
+}
+
+function burst(n, gapMs) {
+  for (let i = 0; i < n; i++) {
+    setTimeout(() => ws.readyState === 1 && ws.send(JSON.stringify({ type: "time_ping", t0: performance.now() })), i * gapMs);
+  }
+}
+
+function onControl(m) {
+  if (m.type !== "time_pong") return;
+  const t3 = performance.now();
+  const t1 = m.t1 / 1000, t2 = m.t2 / 1000; // host us -> ms before any math
+  const rtt = (t3 - m.t0) - (t2 - t1);
+  const off = ((t1 - m.t0) + (t2 - t3)) / 2;
+  syncSamples.push({ rtt, off });
+  if (syncSamples.length > 60) syncSamples.shift();
+  if (offsetMs === null && syncSamples.length < 12) return; // wait for most of the initial burst
+  const best = [...syncSamples].sort((a, b) => a.rtt - b.rtt).slice(0, Math.max(3, Math.floor(syncSamples.length / 4)));
+  const offs = best.map((s) => s.off).sort((a, b) => a - b);
+  const med = offs[Math.floor(offs.length / 2)];
+  st.rttMinMs = best[0].rtt;
+  st.offsetRawMs = med;
+  offsetMs = offsetMs === null ? med : offsetMs + 0.1 * (med - offsetMs);
+  pump();
+}
+
+function onFrame(buf) {
+  st.frames++;
+  const dv = new DataView(buf);
+  if (buf.byteLength < 28 || dv.getUint32(0, false) !== 0x43444e43 || dv.getUint8(4) !== 1 || dv.getUint8(5) !== 0) { st.invalid++; return; }
+  const len = dv.getUint16(26, true);
+  if (28 + len !== buf.byteLength) { st.invalid++; return; }
+  const seq = dv.getUint32(12, true);
+  pending.set(seq, { playAtUs: Number(dv.getBigUint64(16, true)), pcm: new Int16Array(buf, 28, len / 2), n: dv.getUint16(24, true) });
+  pump();
+}
+
+function localPlayMs(playAtUs) {
+  return playAtUs / 1000 - offsetMs - (cfg.ol ? (ctx.outputLatency || 0) * 1000 : 0);
+}
+
+function ctxTimeFor(localMs) {
+  const ts = ctx.getOutputTimestamp ? ctx.getOutputTimestamp() : null;
+  if (ts && ts.performanceTime > 0) return ts.contextTime + (localMs - ts.performanceTime) / 1000;
+  return ctx.currentTime + (localMs - performance.now()) / 1000;
+}
+
+function pump() {
+  if (offsetMs === null) return;
+  const unitFrames = cfg.unit / 20;
+  if (nextUnitSeq === null) {
+    const seqs = [...pending.keys()].sort((a, b) => a - b);
+    for (const s of seqs) {
+      if (s % unitFrames === 0 && localPlayMs(pending.get(s).playAtUs) > performance.now() + 30) { nextUnitSeq = s; break; }
+    }
+    if (nextUnitSeq === null) return;
+  }
+  for (const s of pending.keys()) if (s < nextUnitSeq) pending.delete(s);
+  for (;;) {
+    const frames = [];
+    for (let i = 0; i < unitFrames; i++) {
+      const f = pending.get(nextUnitSeq + i);
+      if (!f) return;
+      frames.push(f);
+    }
+    for (let i = 0; i < unitFrames; i++) pending.delete(nextUnitSeq + i);
+    nextUnitSeq += unitFrames;
+    scheduleUnit(frames);
+  }
+}
+
+function scheduleUnit(frames) {
+  const n = frames.reduce((a, f) => a + f.n, 0);
+  const ab = ctx.createBuffer(2, n, SR);
+  const L = ab.getChannelData(0), R = ab.getChannelData(1);
+  let o = 0;
+  for (const f of frames) for (let i = 0; i < f.n; i++, o++) { L[o] = f.pcm[2 * i] / 32768; R[o] = f.pcm[2 * i + 1] / 32768; }
+
+  const ideal = ctxTimeFor(localPlayMs(frames[0].playAtUs));
+  let when = ideal;
+  if (prevEnd !== null) {
+    const err = Math.abs(ideal - prevEnd) * SR; // gap or overlap at this seam, in samples
+    st.seamN++; st.seamAbsSum += err; st.seamAbsMax = Math.max(st.seamAbsMax, err);
+    if (err > 1) st.seamOver1++;
+    if (cfg.mode === "seam") {
+      if (Math.abs(ideal - prevEnd) < 0.002) when = prevEnd; else st.resnaps++;
+      st.chainErrMaxMs = Math.max(st.chainErrMaxMs, Math.abs(when - ideal) * 1000);
+    }
+  }
+  const lead = when - ctx.currentTime;
+  if (lead < 0.003) { st.late++; prevEnd = null; return; }
+  st.leadMinMs = Math.min(st.leadMinMs, lead * 1000);
+  const src = ctx.createBufferSource();
+  src.buffer = ab;
+  src.connect(gain);
+  src.start(when);
+  st.scheduled++;
+  prevEnd = when + n / SR;
+}
+
+document.addEventListener("visibilitychange", () => { if (document.hidden) st.hiddenEvents++; });
+
+function report() {
+  const ts = ctx.getOutputTimestamp ? ctx.getOutputTimestamp() : null;
+  let pipelineMs = null;
+  if (ts && ts.performanceTime > 0) {
+    const atSpeakerNow = ts.contextTime + (performance.now() - ts.performanceTime) / 1000;
+    pipelineMs = (ctx.currentTime - atSpeakerNow) * 1000; // render-to-speaker delay implied by getOutputTimestamp
+  }
+  const out = {
+    cfg: `${cfg.source}/${cfg.unit}ms/${cfg.mode}${cfg.ol ? "/ol" : ""}`,
+    sr: ctx.sampleRate, secure: window.isSecureContext, wakeLockApi: "wakeLock" in navigator, hidden: document.hidden,
+    baseLatencyMs: +((ctx.baseLatency || 0) * 1000).toFixed(2), outputLatencyMs: +((ctx.outputLatency || 0) * 1000).toFixed(2),
+    pipelineMs: pipelineMs === null ? null : +pipelineMs.toFixed(2),
+    offsetMs: offsetMs === null ? null : +offsetMs.toFixed(3), offsetRawMs: +(st.offsetRawMs ?? 0).toFixed(3), rttMinMs: +(st.rttMinMs ?? 0).toFixed(2),
+    frames: st.frames, invalid: st.invalid, scheduled: st.scheduled, late: st.late, resnaps: st.resnaps,
+    seamMeanSamples: st.seamN ? +(st.seamAbsSum / st.seamN).toFixed(3) : null, seamMaxSamples: +st.seamAbsMax.toFixed(3),
+    seamsOver1Sample: st.seamOver1, seams: st.seamN, chainErrMaxMs: +st.chainErrMaxMs.toFixed(3),
+    leadMinMs: st.leadMinMs === Infinity ? null : +st.leadMinMs.toFixed(1), hiddenEvents: st.hiddenEvents,
+  };
+  $("out").textContent = JSON.stringify(out, null, 1);
+  if (ws.readyState === 1) ws.send(JSON.stringify({ type: "stats", stats: out }));
+  // per-interval counters
+  Object.assign(st, { frames: 0, scheduled: 0, late: 0, resnaps: 0, seamN: 0, seamAbsSum: 0, seamAbsMax: 0, seamOver1: 0, chainErrMaxMs: 0, leadMinMs: Infinity });
+}
+
+$("join").onclick = join;
+if (q.get("auto") === "1") join();
+</script>
+</body>
+</html>

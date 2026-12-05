@@ -41,15 +41,19 @@ For each frame in order:
 3. Compute `local_play_ms` and the matching `AudioContext` time ([clock-sync.md](clock-sync.md)).
 4. Create an `AudioBufferSourceNode`, connect it through the per-device gain node, and call `start(when)`.
 
-### Seams between frames (*proposed*, validate in spike)
+### Seams between frames
 
-Scheduling every 20 ms frame at its exact computed time can leave tiny gaps or overlaps between frames when clocks disagree by a fraction of a sample. These sound like clicks. Proposed approach:
+**Never schedule each frame at its own computed time.** The computed time jitters by a few samples from frame to frame, because the `getOutputTimestamp()` mapping jitters. Each seam then becomes a gap or overlap, which sounds like a click. Spike 1b measured 2–3 samples of error on average (up to ~15) at most seams, at 20 ms and at 100 ms ([results](../spikes/browser-schedule/README.md)).
 
-- Schedule frame *n* to start exactly where frame *n − 1* ends, as long as that stays within a small tolerance of its ideal time.
-- When the error exceeds the tolerance, correct it gradually (see below). Snap only after a real discontinuity such as a reconnect.
-- If 20 ms frames still click, try larger scheduling units (40–100 ms) by joining frames before scheduling.
+Decided approach ([D-0017](decisions.md#d-0017-receiver-chains-buffers-end-to-start-never-schedules-each-frame-at-its-own-time)):
 
-This is open question 3 in [open-questions.md](open-questions.md).
+- Start frame *n* exactly where frame *n − 1* ends. There is no gap or overlap by construction.
+- Compute each frame's ideal start time only to measure how far the chain has drifted from the timeline. Spike 1b stayed within 0.4 ms without any correction over 20 s.
+- Steer the chain back gradually (see [Drift correction](#drift-correction)). Resnap only after a real discontinuity: a gap in the stream (the host sends nothing during silence), a reconnect, or an error too large to steer.
+- Wait for the clock offset estimate to settle before starting playback. Starting too early caused a few resnaps in the spike.
+- With chaining, the unit size does not create seams, so 20 ms units are fine.
+
+Android Chrome listening confirmation is still pending (open question 3 in [open-questions.md](open-questions.md)).
 
 ## Drift correction
 
@@ -67,7 +71,7 @@ Never correct with a jump.
 
 ## Screen lock
 
-Browsers may stop audio when a phone locks its screen. The Screen Wake Lock API would prevent that, but it needs a secure context, so it is not available on `http://`. v0.1 tells the user to keep the screen on. Other ways to keep the page awake are tracked in [open-questions.md](open-questions.md).
+Browsers may stop audio when a phone locks its screen. The Screen Wake Lock API would prevent that, but it needs a secure context, so it is not available on `http://` (confirmed in spike 1b: `navigator.wakeLock` does not exist). v0.1 tells the user to keep the screen on. Other ways to keep the page awake are tracked in [open-questions.md](open-questions.md).
 
 ## Constraints on the code
 

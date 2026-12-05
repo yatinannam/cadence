@@ -131,3 +131,11 @@ Entry format:
 - Status: Accepted
 - Decision: v0.1 acceptance uses the devices the maintainer has: the Windows host laptop (muted, per D-0014) plus at least two browser receivers, one of which is Android Chrome. The second receiver can be any available device: another Android phone or tablet, or a browser on another computer. iPhone Safari verification is deferred to a contributor with an iPhone, and is tracked in open-questions.md.
 - Reason: The maintainer has no iPhone. Waiting for one would block v0.1. Safari-specific risks (AudioContext behavior, `getOutputTimestamp()`, screen lock) stay listed as open questions, so the deferral is visible rather than silently dropped.
+
+## D-0017: Receiver chains buffers end to start; never schedules each frame at its own time
+
+- Date: 2026-12-05
+- Status: Accepted (laptop evidence; Android listening test pending, open question 3)
+- Decision: The receiver starts each buffer exactly where the previous one ended. It computes each buffer's ideal start time only to measure error. It steers small errors back toward the ideal timeline gradually (a tiny `playbackRate` change), and resnaps only after a real discontinuity: a gap in the stream (D-0015), a reconnect, or an error too large to steer. It waits for the clock offset to settle before starting playback. Wire frames stay 20 ms, and the scheduling unit stays 20 ms.
+- Reason: Spike 1b (Chrome on Windows over `http://`) showed that per-frame computed start times jitter by 2–3 samples on average (up to ~15), because the `getOutputTimestamp()` mapping jitters. Scheduling each frame at its own time turns every seam into a gap or overlap: 50 audible discontinuities per second at 20 ms, and still 10 per second at 100 ms. Chaining had no discontinuities and stayed within 0.4 ms of the ideal timeline, with no resnaps after start-up.
+- Evidence: [spikes/browser-schedule/README.md](../spikes/browser-schedule/README.md)

@@ -20,7 +20,7 @@ iPhone Safari is not part of v0.1 acceptance, because no test device is availabl
 |---|---|---|---|
 | 0 | Repo, docs, licenses | This repository | Docs pushed |
 | 1a | Spike: Windows loopback capture | `spikes/wasapi-loopback/` | **Done 2026-12-05.** Open questions 1 and 2 answered: [D-0013](decisions.md#d-0013-use-cpal-018-for-windows-loopback-capture) to [D-0015](decisions.md#d-0015-stamp-play_at-from-capture-timestamps-loopback-stops-during-silence) |
-| 1b | Spike: browser scheduling over `http://` | `spikes/browser-schedule/` | Open question 3 answered: chunk size picked, click behavior known |
+| 1b | Spike: browser scheduling over `http://` | `spikes/browser-schedule/` | Laptop done 2026-12-05: chain buffers ([D-0017](decisions.md#d-0017-receiver-chains-buffers-end-to-start-never-schedules-each-frame-at-its-own-time)). Android listening test pending. |
 | 2 | `cadence-protocol` crate, test-first | Frame encode/decode, control types, clock math, jitter buffer logic | Round-trip and simulated-jitter tests pass |
 | 3 | `cadence-host-core` + `cadence-cli` | Capture → resample → frame → broadcast. Serves embedded receiver. Prints URL + QR. | Receiver tab on the same PC plays audio |
 | 4 | Web receiver | Tap to join, sync, jitter buffer, scheduling, volume | Two receivers (Android Chrome + one more) play without audible echo |

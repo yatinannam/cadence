@@ -71,7 +71,7 @@ source.start(when);
 
 Include `audioContext.outputLatency` where the browser provides it.
 
-> *To verify:* `getOutputTimestamp()` is specified to describe the sample currently leaving the output device. If browsers already fold output latency into it, subtracting `outputLatency` again would double-count. This is tracked in [open-questions.md](open-questions.md) and must be measured, not assumed.
+> *To verify:* `getOutputTimestamp()` is specified to describe the sample currently leaving the output device. If browsers already fold output latency into it, subtracting `outputLatency` again would double-count. This is tracked in [open-questions.md](open-questions.md) and must be measured, not assumed. First evidence (spike 1b, Chrome on Windows): the delay implied by `getOutputTimestamp()` was 40–58 ms, close to `baseLatency + outputLatency` (50–58 ms), which points to double-counting.
 
 ## Drift
 

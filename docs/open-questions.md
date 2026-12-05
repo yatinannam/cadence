@@ -19,13 +19,15 @@ Resolve in order. When a question is answered, move it to [decisions.md](decisio
 ### 3. Best browser scheduling approach without a secure context
 
 - Why it matters: clicks and gaps between frames are audible.
-- Check click and gap artifacts with `AudioBufferSourceNode` at 20 ms chunks. Try 40–100 ms chunks if needed. Test the seam-joining approach in [receiver.md](receiver.md#seams-between-frames-proposed-validate-in-spike).
-- How: spike 1b (`spikes/browser-schedule/`), on Android Chrome and iPhone Safari.
+- Check click and gap artifacts with `AudioBufferSourceNode` at 20 ms chunks. Try 40–100 ms chunks if needed. Test the seam-joining approach in [receiver.md](receiver.md#seams-between-frames).
+- How: spike 1b (`spikes/browser-schedule/`), on Android Chrome.
+- **Evidence so far (2026-12-05, Chrome on Windows):** scheduling each frame at its own time leaves gaps or overlaps of 2–3 samples (up to ~15) at most seams, whatever the unit size. Chaining has none and stays within 0.4 ms of the timeline. Adopted as [D-0017](decisions.md#d-0017-receiver-chains-buffers-end-to-start-never-schedules-each-frame-at-its-own-time). Still open until an Android Chrome listening test confirms it.
 
 ### 4. Does `getOutputTimestamp()` already include output latency?
 
 - Why it matters: subtracting `outputLatency` on top of it might double-count, shifting each device by its own output latency.
 - How: measure with the click-track method ([testing.md](testing.md)) with and without the `outputLatency` term, on each target browser.
+- **Evidence so far (2026-12-05, Chrome on Windows, spike 1b):** the render-to-speaker delay implied by `getOutputTimestamp()` was 40–58 ms, close to `baseLatency + outputLatency` (50–58 ms). This suggests `getOutputTimestamp()` already includes output latency, so subtracting `outputLatency` again would double-count. Not yet confirmed acoustically.
 
 ### 5. Free HTTPS-on-LAN options and their UX on Android and iOS
 
@@ -45,7 +47,8 @@ Resolve in order. When a question is answered, move it to [decisions.md](decisio
 ### 8. Keeping phones awake without the Wake Lock API
 
 - Why it matters: browsers may stop audio when the screen locks, and Wake Lock needs a secure context.
-- How: test what actually happens on Android Chrome and iPhone Safari when the screen locks during playback. Evaluate workarounds.
+- How: test what actually happens on Android Chrome when the screen locks during playback (spike 1b, step 4). Evaluate workarounds.
+- **Confirmed (2026-12-05, spike 1b):** over `http://`, `isSecureContext` is `false` and `navigator.wakeLock` does not exist.
 
 ### 9. Receiver `dist`: committed, or built during the Rust build?
 
@@ -56,6 +59,7 @@ Resolve in order. When a question is answered, move it to [decisions.md](decisio
 
 - Why it matters: on first run, Windows Defender Firewall asks whether to allow inbound connections. If the Wi-Fi is set to the **Public** profile, phones may not be able to connect at all.
 - How: document the steps in [dev-setup.md](dev-setup.md). Consider detecting the profile and warning in the CLI.
+- **Observed (2026-12-05):** on the reference machine, the home Wi-Fi was on the **Public** profile, and the firewall prompt for `bun.exe` created an inbound Allow rule for the Public profile only. A user who denies the prompt, or later switches profiles, gets no connections. The CLI should print the active profile and the firewall state.
 
 ### 11. iPhone Safari as a receiver
 

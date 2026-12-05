@@ -55,3 +55,4 @@ Spikes live in `spikes/<name>/`. Each one is its own small Cargo or bun project 
 | Spike | Run |
 |---|---|
 | 1a `spikes/wasapi-loopback/` | `cd spikes/wasapi-loopback && cargo run --release -- --phase-secs 4 --out capture.wav` (plays a quiet tone for ~16 s, then restores mute and volume) |
+| 1b `spikes/browser-schedule/` | `cd spikes/browser-schedule && bun run server.ts`, then open the printed LAN URL on each receiver |
