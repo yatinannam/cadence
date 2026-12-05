@@ -64,12 +64,18 @@ Android Chrome showed the same: per-frame times were off by 2–3 samples (up to
 
 ## Drift correction
 
-Every few seconds, compare the expected playback position with the actual one. Correct small drift without an audible jump:
+`PlaybackChain` in `web/receiver/src/chain.ts` decides, for every buffer, when it starts and at what `playbackRate`:
 
-- adjust `playbackRate` slightly (±0.1%), or
-- skip or duplicate a few samples, spread out so they are inaudible.
+| Situation | Error = chain end − ideal start | Action |
+|---|---|---|
+| First buffer, or after `reset()` | – | Start at the ideal time (`start`) |
+| Normal play | within ±20 ms | Start where the previous buffer ended (`chained`), and steer |
+| Stream resumed after a gap (host silence, D-0015) | below −20 ms | Start at the ideal time (`gap`) |
+| Chain far behind | above +20 ms | Jump to the ideal time (`resnap`), one audible discontinuity |
 
-Never correct with a jump.
+Steering: the per-buffer error is smoothed (EMA 0.05), because the ideal time itself jitters by a few samples. If the smoothed error is under 1 ms, `playbackRate` is exactly 1. Otherwise `playbackRate = 1 + smoothed / 2 s`, capped at ±0.1%, which is inaudible (under 2 cents of pitch). A chain that is behind plays slightly faster; a chain that is ahead plays slightly slower.
+
+Tested: ±0.3 ms jitter never breaks the chain; a 5 ms lag is steered back within 1.5 ms without a resnap; 50 ppm drift is tracked within 1.5 ms over 10 minutes. Never correct with a jump except in the cases above.
 
 ## Volume and delay
 
