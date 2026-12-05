@@ -7,7 +7,7 @@ use std::time::Duration;
 fn main() {
     let stats = Arc::new(Mutex::new((0u32, 0i16, 0u64)));
     let shared = stats.clone();
-    let (stream, info) = cadence_capture::start_loopback(move |stereo, lag_us| {
+    let (_stream, info) = cadence_capture::start_loopback(move |stereo, lag_us| {
         let mut s = shared.lock().unwrap();
         s.0 += 1;
         s.1 =
@@ -28,5 +28,4 @@ fn main() {
         println!("{second}s: {} chunks, peak {}, lag {} us", s.0, s.1, s.2);
         *s = (0, 0, 0);
     }
-    drop(stream);
 }
