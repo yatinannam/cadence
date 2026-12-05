@@ -1,0 +1,82 @@
+{
+  "_comment": "Control message vectors (JSON text frames). Read by crates/protocol/tests and web/receiver/test. See docs/protocol.md.",
+  "receiver_to_host": {
+    "valid": [
+      {
+        "json": "{\"type\":\"hello\",\"client_id\":\"0e127f6b-3c4d-4e5f-8a9b-0c1d2e3f4a5b\",\"name\":\"Pixel 8\",\"kind\":\"browser\"}"
+      },
+      {
+        "json": "{\"type\":\"time_ping\",\"t0\":123456.789}"
+      }
+    ],
+    "ignored": [
+      {
+        "json": "{\"type\":\"future_thing\",\"x\":1}"
+      }
+    ],
+    "invalid": [
+      {
+        "json": "not json",
+        "error": "malformed"
+      },
+      {
+        "json": "{\"t0\":1}",
+        "error": "malformed"
+      },
+      {
+        "json": "{\"type\":\"time_ping\",\"t0\":\"x\"}",
+        "error": "malformed"
+      },
+      {
+        "json": "{\"type\":\"hello\",\"client_id\":\"0e127f6b-3c4d-4e5f-8a9b-0c1d2e3f4a5b\",\"name\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"kind\":\"browser\"}",
+        "error": "field_out_of_range"
+      },
+      {
+        "json": "{\"type\":\"hello\",\"client_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"name\":\"Pixel 8\",\"kind\":\"browser\"}",
+        "error": "field_out_of_range"
+      }
+    ]
+  },
+  "host_to_receiver": {
+    "valid": [
+      {
+        "json": "{\"type\":\"welcome\",\"host_name\":\"Living-Room-Laptop\",\"buffer_ms\":250}"
+      },
+      {
+        "json": "{\"type\":\"time_pong\",\"t0\":123456.789,\"t1\":9876543210,\"t2\":9876543250}"
+      },
+      {
+        "json": "{\"type\":\"set_volume\",\"value\":0.8}"
+      },
+      {
+        "json": "{\"type\":\"set_delay_offset\",\"ms\":-150}"
+      },
+      {
+        "json": "{\"type\":\"set_buffer\",\"ms\":300}"
+      }
+    ],
+    "ignored": [
+      {
+        "json": "{\"type\":\"future_thing\"}"
+      }
+    ],
+    "invalid": [
+      {
+        "json": "{\"type\":\"set_delay_offset\",\"ms\":5001}",
+        "error": "field_out_of_range"
+      },
+      {
+        "json": "{\"type\":\"set_buffer\",\"ms\":49}",
+        "error": "field_out_of_range"
+      },
+      {
+        "json": "{\"type\":\"time_pong\",\"t0\":1.5,\"t1\":-1,\"t2\":5}",
+        "error": "field_out_of_range"
+      },
+      {
+        "json": "{\"type\":\"set_volume\",\"value\":\"loud\"}",
+        "error": "malformed"
+      }
+    ]
+  }
+}

@@ -92,6 +92,21 @@ Every message has a `type` field. Unknown `type` values are ignored and logged, 
 | `set_delay_offset` | `ms` | number | **Positive = this receiver plays later.** A receiver whose Bluetooth speaker adds 150 ms of lag gets `-150`. |
 | `set_buffer` | `ms` | integer | New host buffer. Receivers resize their jitter buffer. |
 
+### Limits
+
+Every control message is validated before it is trusted ([SECURITY.md](../SECURITY.md)). Out-of-range or malformed messages are dropped and logged. Error names are shared by both implementations and the test vectors (`crates/protocol/vectors/control.json`): `too_large`, `malformed`, `field_out_of_range`.
+
+| Direction | Rule |
+|---|---|
+| Both | Text frames are at most **4096 bytes**. Larger frames are rejected before parsing (`too_large`). |
+| Receiver → host | `hello.name` and `hello.client_id`: at most **64 characters** each. |
+| Host → receiver | `set_volume.value` is **clamped** to 0.0–1.0, not rejected. |
+| Host → receiver | `set_delay_offset.ms` within **±5000**. |
+| Host → receiver | `set_buffer.ms` and `welcome.buffer_ms` within **50–2000**. |
+| Host → receiver | `time_pong.t1` and `t2`: non-negative integers, at most 2⁵³ − 1. |
+
+The host parses with `parse_receiver_message` in `crates/protocol/src/control.rs`. The browser receiver checks host messages in `web/receiver/src/protocol.ts`.
+
 ## Session sequence
 
 ```
