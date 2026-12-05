@@ -259,3 +259,23 @@ async fn same_origin_upgrade_accepted() {
         .expect("same-origin page connects");
     assert_eq!(hello(&mut ws).await["type"], "welcome");
 }
+
+#[tokio::test]
+async fn dns_name_host_rejected() {
+    use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+    let (_hub, addr) = start(2).await;
+    let mut request = format!("ws://{addr}/ws").into_client_request().unwrap();
+    let rebinding_host = format!("attacker.example:{}", addr.port());
+    request
+        .headers_mut()
+        .insert("Host", rebinding_host.parse().unwrap());
+    request.headers_mut().insert(
+        "Origin",
+        format!("http://{rebinding_host}").parse().unwrap(),
+    );
+    match connect_async(request).await {
+        Err(tokio_tungstenite::tungstenite::Error::Http(resp)) => assert_eq!(resp.status(), 403),
+        Err(e) => panic!("expected HTTP 403, got {e}"),
+        Ok(_) => panic!("a DNS-rebinding handshake was accepted"),
+    }
+}

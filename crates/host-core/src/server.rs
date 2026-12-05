@@ -78,17 +78,37 @@ pub async fn serve(listener: tokio::net::TcpListener, hub: Arc<Hub>) -> std::io:
 /// Browsers always send `Origin` on a WebSocket handshake. Accept only a page served by
 /// this host (Origin matches Host), so a web page from elsewhere cannot open `/ws` and
 /// stream this computer's audio out. Non-browser clients send no Origin and are allowed.
+///
+/// The `Host` must also be an IP literal or `localhost` (the host always advertises an IP
+/// URL). That blocks DNS rebinding, where an attacker's domain resolves to this host so
+/// that `Origin` and `Host` would otherwise match.
 fn same_origin(headers: &HeaderMap) -> bool {
-    let Some(origin) = headers.get(header::ORIGIN) else {
-        return true;
-    };
     let Some(host) = headers.get(header::HOST).and_then(|h| h.to_str().ok()) else {
         return false;
+    };
+    if !host_is_ip_or_localhost(host) {
+        return false;
+    }
+    let Some(origin) = headers.get(header::ORIGIN) else {
+        return true;
     };
     origin
         .to_str()
         .map(|o| o == format!("http://{host}") || o == format!("https://{host}"))
         .unwrap_or(false)
+}
+
+/// `host[:port]` where host is an IPv4/IPv6 literal or `localhost`.
+pub(crate) fn host_is_ip_or_localhost(host: &str) -> bool {
+    let name = if let Some(rest) = host.strip_prefix('[') {
+        match rest.split_once(']') {
+            Some((inside, _)) => inside,
+            None => return false,
+        }
+    } else {
+        host.rsplit_once(':').map_or(host, |(name, _)| name)
+    };
+    name.eq_ignore_ascii_case("localhost") || name.parse::<std::net::IpAddr>().is_ok()
 }
 
 /// Receiver names end up in the host's terminal: drop control characters (ANSI escapes,
@@ -209,5 +229,31 @@ mod tests {
         assert_eq!(sanitize_name("Pixel\u{1b}[2J 8\n"), "Pixel[2J 8");
         assert_eq!(sanitize_name("\u{7}"), "unnamed");
         assert_eq!(sanitize_name("  Den  "), "Den");
+    }
+}
+
+#[cfg(test)]
+mod host_tests {
+    use super::host_is_ip_or_localhost;
+
+    #[test]
+    fn only_ip_literals_and_localhost() {
+        for ok in [
+            "192.168.0.6:48000",
+            "127.0.0.1",
+            "[::1]:48000",
+            "localhost:48000",
+            "localhost",
+        ] {
+            assert!(host_is_ip_or_localhost(ok), "{ok}");
+        }
+        for bad in [
+            "attacker.example:48000",
+            "laptop.local",
+            "192.168.0.6.nip.io",
+            "",
+        ] {
+            assert!(!host_is_ip_or_localhost(bad), "{bad}");
+        }
     }
 }
