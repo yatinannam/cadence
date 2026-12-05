@@ -124,3 +124,10 @@ Entry format:
 - Decision: The host computes `capture_time_us` from `cpal`'s per-callback capture timestamp, not by counting frames since start. When loopback stops delivering data, the host sends nothing, and receivers treat the gap as silence. When data resumes, the new frames carry fresh `play_at_us` values, and receivers start a new contiguous run.
 - Reason: Spike 1a showed that WASAPI loopback delivers no callbacks while nothing is playing (a 7.6 s gap in an 8 s silence). Counting frames would make the timeline wrong after every pause. The device clock also ran about -12 ppm against QPC over 17 s (low confidence), so counting frames would drift even without pauses.
 - Evidence: [spikes/wasapi-loopback/README.md](../spikes/wasapi-loopback/README.md)
+
+## D-0016: v0.1 acceptance runs on available devices; iPhone deferred
+
+- Date: 2026-12-05
+- Status: Accepted
+- Decision: v0.1 acceptance uses the devices the maintainer has: the Windows host laptop (muted, per D-0014) plus at least two browser receivers, one of which is Android Chrome. The second receiver can be any available device: another Android phone or tablet, or a browser on another computer. iPhone Safari verification is deferred to a contributor with an iPhone, and is tracked in open-questions.md.
+- Reason: The maintainer has no iPhone. Waiting for one would block v0.1. Safari-specific risks (AudioContext behavior, `getOutputTimestamp()`, screen lock) stay listed as open questions, so the deferral is visible rather than silently dropped.

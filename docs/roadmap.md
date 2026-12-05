@@ -10,7 +10,9 @@ Scope:
 - The console prints the LAN URL and an ASCII QR code.
 - Web receiver: tap to join, clock sync, scheduled PCM playback.
 
-**Accept when:** a laptop + 2 phones (Android Chrome and iPhone Safari) play a Spotify song for 10 minutes with no audible echo. Measure by recording all devices with one phone mic ([testing.md](testing.md)). **Target: sync error < 10 ms between receivers.**
+**Accept when:** the Windows host laptop (muted, [D-0014](decisions.md#d-0014-endpoint-mute-does-not-affect-loopback-v01-host-stays-muted)) streams a Spotify song to at least 2 browser receivers, including Android Chrome, for 10 minutes with no audible echo. Measure by recording all receivers with one microphone ([testing.md](testing.md)). **Target: sync error < 10 ms between receivers.**
+
+iPhone Safari is not part of v0.1 acceptance, because no test device is available ([D-0016](decisions.md#d-0016-v01-acceptance-runs-on-available-devices-iphone-deferred)). It is tracked as open question 11.
 
 ### Build order
 
@@ -21,7 +23,7 @@ Scope:
 | 1b | Spike: browser scheduling over `http://` | `spikes/browser-schedule/` | Open question 3 answered: chunk size picked, click behavior known |
 | 2 | `cadence-protocol` crate, test-first | Frame encode/decode, control types, clock math, jitter buffer logic | Round-trip and simulated-jitter tests pass |
 | 3 | `cadence-host-core` + `cadence-cli` | Capture → resample → frame → broadcast. Serves embedded receiver. Prints URL + QR. | Receiver tab on the same PC plays audio |
-| 4 | Web receiver | Tap to join, sync, jitter buffer, scheduling, volume | Two tabs + one phone play without audible echo |
+| 4 | Web receiver | Tap to join, sync, jitter buffer, scheduling, volume | Two receivers (Android Chrome + one more) play without audible echo |
 | 5 | v0.1 acceptance | Measurement recordings and numbers in `docs/` | Acceptance criteria above met |
 
 The spikes come first because they can change the design: the host-plays-ahead fix depends on spike 1a, and the frame size the receiver schedules depends on spike 1b.

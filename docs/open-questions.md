@@ -57,6 +57,12 @@ Resolve in order. When a question is answered, move it to [decisions.md](decisio
 - Why it matters: on first run, Windows Defender Firewall asks whether to allow inbound connections. If the Wi-Fi is set to the **Public** profile, phones may not be able to connect at all.
 - How: document the steps in [dev-setup.md](dev-setup.md). Consider detecting the profile and warning in the CLI.
 
+### 11. iPhone Safari as a receiver
+
+- Why it matters: iPhones are common, and Safari has its own Web Audio behavior: AudioContext unlock, `getOutputTimestamp()` support, `outputLatency`, and what happens when the screen locks.
+- Status: no test device available, so it is not part of v0.1 acceptance ([D-0016](decisions.md#d-0016-v01-acceptance-runs-on-available-devices-iphone-deferred)).
+- How: a contributor with an iPhone runs spike 1b (`spikes/browser-schedule/`) and the v0.1 acceptance test, and reports the numbers.
+
 ## Resolved
 
 | Question | Resolution |

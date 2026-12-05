@@ -41,7 +41,7 @@ Play for **30 minutes**, then measure again. Compare with the measurement at the
 
 ## Acceptance (v0.1)
 
-From [roadmap.md](roadmap.md): laptop + 2 phones (Android Chrome and iPhone Safari) play a Spotify song for 10 minutes with no audible echo. Target sync error < 10 ms between receivers, measured with the method above.
+From [roadmap.md](roadmap.md): the muted Windows host streams a Spotify song to at least 2 browser receivers, including Android Chrome, for 10 minutes with no audible echo. Target sync error < 10 ms between receivers, measured with the method above. iPhone Safari is deferred ([D-0016](decisions.md#d-0016-v01-acceptance-runs-on-available-devices-iphone-deferred)).
 
 ## CI (planned)
 
