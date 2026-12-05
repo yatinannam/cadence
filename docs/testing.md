@@ -19,7 +19,7 @@ Clock math and the jitter buffer are tested **before** any real audio code is wr
 ## Local tests
 
 - Open 2–3 receiver tabs on the same PC, then add phones.
-- Use a **click track** (one click per second) as the source. Echo between devices is much easier to hear on clicks than on music. Audacity can generate one: Generate > Rhythm Track.
+- Use a **click track** (one click per second) as the source. Echo between devices is much easier to hear on clicks than on music. `cadence --test-signal click` generates one inside the host, stamped with exact host times and independent of the output device. Audacity can also generate one (Generate > Rhythm Track) to play through capture.
 
 ## Measuring sync
 

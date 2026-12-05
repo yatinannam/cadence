@@ -52,6 +52,7 @@ Frame test vectors live in `crates/protocol/vectors/frames.json`. To change them
 | `--buffer-ms N` | 250 | Capture-to-playback delay, 50–2000 |
 | `--bind IP` | detected LAN address | Address to listen on and put in the URL |
 | `--name TEXT` | computer name | Name shown on receivers |
+| `--test-signal click\|tone` | off | Stream a generated click (once per second) or a 440 Hz tone instead of capturing. Use it for sync tests, or when the output device is idle. |
 
 Every 10 s the host prints `[status] receivers N, frames sent N, chunks dropped N`. It also prints `[join]`, `[leave]`, `[lag]` (a receiver skipped frames), and `[stats]` (receivers in debug mode).
 

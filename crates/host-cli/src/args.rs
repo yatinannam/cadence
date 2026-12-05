@@ -4,10 +4,12 @@ use std::net::IpAddr;
 
 use cadence_protocol::{DEFAULT_BUFFER_MS, MAX_NAME_CHARS};
 
+use crate::SignalKind;
+
 pub const DEFAULT_PORT: u16 = 48000;
 
 pub const USAGE: &str = "\
-Usage: cadence [--port N] [--buffer-ms N] [--bind IP] [--name TEXT]
+Usage: cadence [--port N] [--buffer-ms N] [--bind IP] [--name TEXT] [--test-signal click|tone]
 
 Capture what this computer is playing and stream it to browsers on the same network.
 
@@ -15,6 +17,9 @@ Capture what this computer is playing and stream it to browsers on the same netw
   --buffer-ms N   delay between capture and playback, 50-2000 (default 250)
   --bind IP       LAN address to listen on and advertise (default: detected)
   --name TEXT     host name shown on receivers, up to 64 characters
+  --test-signal click|tone
+                  stream a generated click (once per second) or 440 Hz tone
+                  instead of capturing; for sync tests
   --help          show this help";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -23,6 +28,7 @@ pub struct Config {
     pub buffer_ms: u32,
     pub bind: Option<IpAddr>,
     pub name: Option<String>,
+    pub test_signal: Option<SignalKind>,
 }
 
 /// Parse flags (without the program name). `Err` carries a message for the user,
@@ -33,6 +39,7 @@ pub fn parse_args(args: &[String]) -> Result<Config, String> {
         buffer_ms: DEFAULT_BUFFER_MS,
         bind: None,
         name: None,
+        test_signal: None,
     };
     let mut iter = args.iter();
     while let Some(flag) = iter.next() {
@@ -72,6 +79,13 @@ pub fn parse_args(args: &[String]) -> Result<Config, String> {
                     return Err(format!("--name must be 1 to {MAX_NAME_CHARS} characters"));
                 }
                 config.name = Some(name.clone());
+            }
+            "--test-signal" => {
+                config.test_signal = Some(match value()?.as_str() {
+                    "click" => SignalKind::Click,
+                    "tone" => SignalKind::Tone,
+                    _ => return Err("--test-signal must be click or tone".to_string()),
+                });
             }
             other => return Err(format!("unknown flag {other}\n\n{USAGE}")),
         }

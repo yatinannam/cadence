@@ -4,11 +4,11 @@ use std::net::SocketAddr;
 use std::process::ExitCode;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::sync_channel;
+use std::sync::mpsc::{SyncSender, sync_channel};
 use std::time::Duration;
 
 use cadence_capture::start_loopback;
-use cadence_cli::{banner, parse_args};
+use cadence_cli::{SignalKind, TestSignal, banner, parse_args};
 use cadence_host_core::{Framer, HostClock, Hub, MAX_RECEIVERS, ServerConfig, serve};
 use cadence_protocol::MAX_NAME_CHARS;
 
@@ -71,33 +71,38 @@ fn main() -> ExitCode {
         });
     }
 
-    // Capture: stamp each chunk on the host clock, never block the audio thread.
-    let capture_counters = counters.clone();
-    let (stream, info) = match start_loopback(move |stereo, lag_us| {
-        let capture_time_us = clock.now_us().saturating_sub(lag_us);
-        if chunk_tx
-            .try_send((stereo.to_vec(), capture_time_us))
-            .is_err()
-        {
-            capture_counters
-                .chunks_dropped
-                .fetch_add(1, Ordering::Relaxed);
+    // Audio source: loopback capture, or a generated signal for sync tests.
+    let (_capture, source_name) = match config.test_signal {
+        Some(kind) => {
+            spawn_test_signal(kind, clock, chunk_tx);
+            (None, format!("test signal ({kind:?})"))
         }
-    }) {
-        Ok(started) => started,
-        Err(e) => {
-            eprintln!("Cannot capture audio: {e}");
-            return ExitCode::from(1);
+        None => {
+            // Stamp each chunk on the host clock; never block the audio thread.
+            let capture_counters = counters.clone();
+            match start_loopback(move |stereo, lag_us| {
+                let capture_time_us = clock.now_us().saturating_sub(lag_us);
+                if chunk_tx
+                    .try_send((stereo.to_vec(), capture_time_us))
+                    .is_err()
+                {
+                    capture_counters
+                        .chunks_dropped
+                        .fetch_add(1, Ordering::Relaxed);
+                }
+            }) {
+                Ok((stream, info)) => (Some(stream), info.device_name),
+                Err(e) => {
+                    eprintln!("Cannot capture audio: {e}");
+                    return ExitCode::from(1);
+                }
+            }
         }
     };
 
     println!(
         "{}",
-        banner(
-            &format!("http://{addr}/"),
-            &info.device_name,
-            config.buffer_ms
-        )
+        banner(&format!("http://{addr}/"), &source_name, config.buffer_ms)
     );
 
     let runtime = match tokio::runtime::Runtime::new() {
@@ -134,7 +139,6 @@ fn main() -> ExitCode {
             }
         }
     });
-    drop(stream);
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
@@ -142,6 +146,31 @@ fn main() -> ExitCode {
             ExitCode::from(1)
         }
     }
+}
+
+/// Feed the framer with a generated signal in 10 ms chunks, each stamped with the exact
+/// host time of its first sample (no capture jitter).
+fn spawn_test_signal(kind: SignalKind, clock: HostClock, chunk_tx: SyncSender<(Vec<i16>, u64)>) {
+    std::thread::spawn(move || {
+        const CHUNK_FRAMES: u64 = 480;
+        let mut signal = TestSignal::new(kind);
+        let start_us = clock.now_us();
+        let mut frames_sent: u64 = 0;
+        loop {
+            let chunk_start_us = start_us + frames_sent * 1_000_000 / 48_000;
+            let chunk_end_us = start_us + (frames_sent + CHUNK_FRAMES) * 1_000_000 / 48_000;
+            let now = clock.now_us();
+            if now < chunk_end_us {
+                std::thread::sleep(Duration::from_micros((chunk_end_us - now).min(2_000)));
+                continue;
+            }
+            let chunk = signal.next_chunk(CHUNK_FRAMES as usize);
+            if chunk_tx.send((chunk, chunk_start_us)).is_err() {
+                return;
+            }
+            frames_sent += CHUNK_FRAMES;
+        }
+    });
 }
 
 fn default_host_name() -> String {

@@ -2,7 +2,7 @@
 
 use std::net::IpAddr;
 
-use cadence_cli::{Config, DEFAULT_PORT, banner, parse_args};
+use cadence_cli::{Config, DEFAULT_PORT, SignalKind, banner, parse_args};
 
 fn args(list: &[&str]) -> Vec<String> {
     list.iter().map(|s| s.to_string()).collect()
@@ -16,7 +16,8 @@ fn defaults() {
             port: DEFAULT_PORT,
             buffer_ms: 250,
             bind: None,
-            name: None
+            name: None,
+            test_signal: None
         }
     );
     assert_eq!(DEFAULT_PORT, 48000);
@@ -33,6 +34,8 @@ fn parses_all_flags() {
         "192.168.1.5",
         "--name",
         "Den",
+        "--test-signal",
+        "click",
     ]))
     .unwrap();
     assert_eq!(
@@ -41,7 +44,8 @@ fn parses_all_flags() {
             port: 9000,
             buffer_ms: 300,
             bind: Some("192.168.1.5".parse::<IpAddr>().unwrap()),
-            name: Some("Den".into())
+            name: Some("Den".into()),
+            test_signal: Some(SignalKind::Click)
         }
     );
 }
@@ -49,7 +53,8 @@ fn parses_all_flags() {
 #[test]
 fn rejects_bad_values() {
     let long_name = "n".repeat(65);
-    let cases: [(&[&str], &str); 8] = [
+    let cases: [(&[&str], &str); 9] = [
+        (&["--test-signal", "noise"], "--test-signal"),
         (&["--buffer-ms", "49"], "--buffer-ms"),
         (&["--buffer-ms", "2001"], "--buffer-ms"),
         (&["--port", "0"], "--port"),

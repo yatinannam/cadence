@@ -63,6 +63,11 @@ Resolve in order. When a question is answered, move it to [decisions.md](decisio
 - Why it matters: v0.1 refuses to start unless the output device's mix format is 48000 Hz ([D-0021](decisions.md#d-0021-v01-capture-requires-a-48-khz-mix-format-no-resampling-yet)). Users with a 44.1 kHz device must change a Windows setting first.
 - Options: `rubato` on the host (adds latency and CPU), or tell the user, as now. Decide after v0.1 acceptance, based on how often it comes up.
 
+### 13. The default output device goes idle or changes while the host runs
+
+- Why it matters: capture is bound to the default output device at startup. On 2026-12-06 a Bluetooth headset that was the default output stopped delivering any audio (0 chunks) while still listed as default. The host kept running, and only `[status] … frames sent 0` showed the problem. Switching the default device mid-session is also not followed.
+- Options: warn after N seconds with no captured audio while receivers are connected; follow default-device changes by restarting capture; a `--device` flag.
+
 ## Resolved
 
 | Question | Resolution |
