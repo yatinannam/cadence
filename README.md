@@ -4,7 +4,7 @@ Turn the devices you already own (laptops, phones, tablets) into one synchronize
 
 The host captures whatever audio is already playing (Spotify, YouTube, a game, anything), cuts it into 20 ms frames stamped with a shared play time, and streams them over WebSocket. Receivers open a web page from a QR code, sync their clock to the host, and play every frame at the same instant.
 
-> **Status: pre-alpha, design phase.** This repository currently contains design documents only. No runnable code yet. See [docs/roadmap.md](docs/roadmap.md).
+> **Status: pre-alpha.** Design docs, finished spikes, and the tested protocol and receiver core are in place. No runnable app yet. See [docs/roadmap.md](docs/roadmap.md).
 
 ## How it works
 
@@ -88,10 +88,17 @@ Crates are prefixed `cadence-` because `cadence` is already taken on crates.io.
 
 ## Building
 
-Not buildable yet. Planned toolchain and commands: [docs/dev-setup.md](docs/dev-setup.md).
+There is no runnable app yet. The protocol crate and the receiver core build and test today:
+
+```sh
+cargo test --workspace                                   # Rust: cadence-protocol
+cd web/receiver && bun install && bun test && bun run typecheck   # TypeScript receiver core
+```
 
 - Rust (stable) for the host
-- TypeScript for the receiver, bundled with bun, shipped as static files inside the host binary
+- TypeScript for the receiver, tested with bun, shipped as static files inside the host binary
+
+Full toolchain and commands: [docs/dev-setup.md](docs/dev-setup.md).
 
 ## Documentation
 

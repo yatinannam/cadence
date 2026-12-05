@@ -12,3 +12,7 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - Dual license: `MIT OR Apache-2.0`.
 - Security policy, contributing guide, code of conduct.
 - Issue and pull request templates.
+- Spikes: WASAPI loopback capture (`spikes/wasapi-loopback/`) and browser scheduling over `http://` (`spikes/browser-schedule/`), with results.
+- `cadence-protocol` crate: CDNC v1 frame encode/decode and control messages, with shared test vectors.
+- Receiver core (`web/receiver/src/`): frame and host-message decoding, clock offset estimator, jitter buffer, playback chain.
+- CI on GitHub Actions: Rust fmt, clippy, tests; receiver tests and type check.
