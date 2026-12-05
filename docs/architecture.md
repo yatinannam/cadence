@@ -26,8 +26,10 @@ Core logic lives in pure modules in `web/receiver/src/`. They never touch the DO
 | `clock.ts` | NTP-style offset estimator and `localPlayMs` ([clock-sync.md](clock-sync.md#implementation)) |
 | `jitter.ts` | `JitterBuffer`: `seq` ordering, late, missing, and overflow drops ([receiver.md](receiver.md#jitter-buffer)) |
 | `chain.ts` | `PlaybackChain`: chains buffers end to start and steers drift with `playbackRate` ([receiver.md](receiver.md#drift-correction), D-0017) |
+| `session.ts` | `Session`: wires the modules above, gates on the audio clock, counts underruns ([receiver.md](receiver.md#session)) |
+| `link.ts` | `Link`: one socket at a time, retry with backoff, reaction to the page becoming visible ([receiver.md](receiver.md#the-page)) |
+| `main.ts` | DOM, `WebSocket`, and Web Audio glue only (not unit-tested; covered by the end-to-end check) |
 
-Still to come in phase 4: the DOM, `WebSocket`, and `AudioContext` glue that connects these modules, plus underrun counting in the scheduler.
 
 ### Later
 

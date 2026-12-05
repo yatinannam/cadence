@@ -104,7 +104,7 @@ Browsers may stop audio when a phone locks its screen. The Screen Wake Lock API 
 - **Join:** one large button. The tap creates the `AudioContext` (48 kHz when the browser allows), resumes it, and opens `ws://<host>/ws`.
 - **Audio clock gate:** nothing is scheduled until the audio clock runs and `getOutputTimestamp()` returns real values (`AudioOut.isRunning()`). Without this, the first second mixed two time mappings and caused 26 resnaps in the end-to-end check; with it, 0.
 - **Sync:** hello, a burst of 20 pings 50 ms apart, then 5 pings every 3 s.
-- **Reconnect:** when the socket closes, reconnect after 1 s, backing off to 5 s, and reset the session. When the page becomes visible again: reconnect if the socket is gone, otherwise reset and resync (20 pings).
+- **Reconnect** (`Link` in `src/link.ts`, unit-tested): only one socket exists at a time; a replaced socket is closed and its events are ignored. When the socket closes, reconnect after 1 s, backing off to 5 s, and reset the session. When the page becomes visible again: resync (reset + 20 pings) if the socket is open, wait if a connection is in progress, otherwise reconnect immediately. Verified end to end: after a host restart the page reconnected on its own and played again.
 - **Status panel:** state, host name, and counters, all set with `textContent` (names are untrusted).
 - **URL flags:** `?debug=1` sends `stats` to the host every 2 s (printed as `[stats]`). `?ol=1` subtracts `outputLatency`. `?name=…` overrides the device name. `?auto=1` joins without a tap where autoplay is allowed (headless tests).
 

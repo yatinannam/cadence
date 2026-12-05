@@ -2,6 +2,7 @@
 // Session (tested); this file only adapts it. Untrusted text is shown with textContent.
 
 import { type Frame, decodeFrame, helloMessage, parseHostMessage, statsMessage } from "./protocol";
+import { Link, type LinkState } from "./link";
 import { type AudioOut, Session } from "./session";
 
 const params = new URLSearchParams(location.search);
@@ -87,10 +88,7 @@ function deviceName(): string {
 }
 
 let session: Session | null = null;
-let ws: WebSocket | null = null;
 let pingTimer: ReturnType<typeof setInterval> | undefined;
-let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
-let reconnectDelayMs = 1000;
 let state = "Not joined";
 
 function setState(text: string): void {
@@ -98,53 +96,66 @@ function setState(text: string): void {
   el("state").textContent = text;
 }
 
-function send(text: string): void {
-  if (ws && ws.readyState === WebSocket.OPEN) ws.send(text);
+function burst(count: number): void {
+  for (let i = 0; i < count; i++) setTimeout(() => session && link.send(session.pingMessage()), i * 50);
 }
 
-function burst(count: number): void {
-  for (let i = 0; i < count; i++) setTimeout(() => session && send(session.pingMessage()), i * 50);
-}
+const link: Link = new Link(
+  (handlers) => {
+    const socket = new WebSocket(`ws://${location.host}/ws`);
+    socket.binaryType = "arraybuffer";
+    socket.onopen = () => handlers.open();
+    socket.onmessage = (event: MessageEvent) => handlers.message(event.data as string | ArrayBuffer);
+    socket.onclose = () => handlers.close();
+    return {
+      get state(): LinkState {
+        if (socket.readyState === WebSocket.OPEN) return "open";
+        return socket.readyState === WebSocket.CONNECTING ? "connecting" : "closed";
+      },
+      send: (text) => socket.send(text),
+      close: () => {
+        socket.onopen = null;
+        socket.onmessage = null;
+        socket.onclose = null;
+        socket.close();
+      },
+    };
+  },
+  {
+    open: () => {
+      setState("Syncing clock…");
+      link.send(helloMessage(clientId(), deviceName()));
+      burst(20);
+      clearInterval(pingTimer);
+      pingTimer = setInterval(() => burst(5), 3000);
+    },
+    message: (data) => {
+      if (!session) return;
+      if (typeof data === "string") {
+        const parsed = parseHostMessage(data);
+        if (!parsed.ok || parsed.msg === null) return;
+        session.onControl(parsed.msg);
+        if (parsed.msg.type === "welcome") el("host").textContent = `Host: ${parsed.msg.hostName}`;
+        return;
+      }
+      const decoded = decodeFrame(data);
+      if (decoded.ok) {
+        session.onFrame(decoded.frame);
+        session.tick();
+      }
+    },
+    disconnected: () => {
+      clearInterval(pingTimer);
+      session?.reset();
+      setState("Reconnecting…");
+    },
+  },
+);
 
 function connect(): void {
-  if (!session) return;
-  clearTimeout(reconnectTimer);
-  clearInterval(pingTimer);
-  session.reset();
+  session?.reset();
   setState("Connecting…");
-  const socket = new WebSocket(`ws://${location.host}/ws`);
-  socket.binaryType = "arraybuffer";
-  ws = socket;
-  socket.onopen = () => {
-    reconnectDelayMs = 1000;
-    setState("Syncing clock…");
-    socket.send(helloMessage(clientId(), deviceName()));
-    burst(20);
-    pingTimer = setInterval(() => burst(5), 3000);
-  };
-  socket.onmessage = (event: MessageEvent) => {
-    if (!session) return;
-    if (typeof event.data === "string") {
-      const parsed = parseHostMessage(event.data);
-      if (!parsed.ok || parsed.msg === null) return;
-      session.onControl(parsed.msg);
-      if (parsed.msg.type === "welcome") el("host").textContent = `Host: ${parsed.msg.hostName}`;
-      return;
-    }
-    const decoded = decodeFrame(event.data as ArrayBuffer);
-    if (decoded.ok) {
-      session.onFrame(decoded.frame);
-      session.tick();
-    }
-  };
-  socket.onclose = () => {
-    if (ws !== socket) return; // replaced by a newer connection
-    ws = null;
-    clearInterval(pingTimer);
-    setState("Reconnecting…");
-    reconnectTimer = setTimeout(connect, reconnectDelayMs);
-    reconnectDelayMs = Math.min(reconnectDelayMs * 2, 5000);
-  };
+  link.connect();
 }
 
 function render(): void {
@@ -173,7 +184,7 @@ async function join(): Promise<void> {
   session = new Session(new WebAudioOut(ctx, gain), () => performance.now(), { subtractOutputLatency });
   setInterval(() => session?.tick(), 10);
   setInterval(render, 500);
-  if (debug) setInterval(() => session && send(statsMessage(session.statsSnapshot())), 2000);
+  if (debug) setInterval(() => session && link.send(statsMessage(session.statsSnapshot())), 2000);
   connect();
 }
 
@@ -181,11 +192,17 @@ async function join(): Promise<void> {
 // start over cleanly (docs/receiver.md, "Session").
 document.addEventListener("visibilitychange", () => {
   if (document.hidden || !session) return;
-  if (ws && ws.readyState === WebSocket.OPEN) {
-    session.reset();
-    burst(20);
-  } else {
-    connect();
+  switch (link.onVisible()) {
+    case "resync":
+      session.reset();
+      burst(20);
+      break;
+    case "reconnect":
+      session.reset();
+      setState("Connecting…");
+      break;
+    case "wait":
+      break;
   }
 });
 
