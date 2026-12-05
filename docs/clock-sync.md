@@ -36,7 +36,20 @@ offset = ((t1 - t0) + (t2 - t3)) / 2       // host_time ≈ receiver_time + offs
 1. **Initial sync on connect:** send ~20 pings, ~50 ms apart. Keep the 25% of samples with the lowest RTT. Use the **median** of their offsets.
 2. **Ongoing:** resync every 2–5 s.
 3. **Smooth changes:** apply new offsets gradually (EMA or small steps), so playback never jumps.
-4. **Reject outliers** (*proposed*): ignore a sample whose RTT is far above the recent minimum. A Wi-Fi retry or a busy host makes RTT spike, and those samples carry the most error.
+4. **Reject outliers** through the best-quarter selection: a Wi-Fi retry or a busy host makes RTT spike, and those samples carry the most error, so they never make the lowest-RTT quarter. There is no separate threshold.
+
+### Implementation
+
+`OffsetEstimator` in `web/receiver/src/clock.ts`:
+
+| Constant | Value | Meaning |
+|---|---|---|
+| `SETTLE_SAMPLES` | 20 | `offsetMs` stays `null` (do not start playback) until 20 samples have arrived |
+| `WINDOW_SAMPLES` | 60 | Only the last 60 samples count (about 36 s at 5 pings every 3 s) |
+| `BEST_FRACTION`, `MIN_BEST` | 0.25, 3 | Median offset of the lowest-RTT quarter, at least 3 samples |
+| `EMA_ALPHA` | 0.1 | After settling, each new estimate moves the offset 10% of the way |
+
+Tested with simulated Wi-Fi jitter (2 ms + exponential, 3 ms mean, each direction): within 0.5 ms after the initial burst; moves less than 0.5 ms under a burst of 200 ms asymmetric samples; tracks 50 ppm drift within 2 ms (the 60-sample window makes it lag about 1 ms at 50 ppm).
 
 ## From host time to a play time on the receiver
 
