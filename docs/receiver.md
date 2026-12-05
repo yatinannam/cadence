@@ -30,7 +30,7 @@ What works without a secure context: `AudioContext`, `AudioBufferSourceNode`, `g
 `JitterBuffer` in `web/receiver/src/jitter.ts`:
 
 - Holds incoming frames keyed by `seq`, released in `seq` order. Comparisons are wrap-aware, so `seq` can wrap past 2³².
-- The WebSocket delivers frames in order. So a `seq` gap means the host dropped frames for a slow receiver ([architecture.md](architecture.md#concurrency-model-proposed)). Those frames never arrive, and the buffer skips them (`missing`).
+- The WebSocket delivers frames in order. So a `seq` gap means the host dropped frames for a slow receiver ([architecture.md](architecture.md#concurrency-model)). Those frames never arrive, and the buffer skips them (`missing`).
 - Drops any frame due within **5 ms** on the host clock (`LATE_MARGIN_US`), or already past (`late`).
 - Holds at most **64 frames** (1.28 s). Past that, it drops the oldest (`overflow`). This bounds memory when a frozen page resumes and a burst of stale frames arrives.
 - Frames older than the last one released are `stale`; repeats are `duplicate`.

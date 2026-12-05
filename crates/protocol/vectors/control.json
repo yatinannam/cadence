@@ -7,6 +7,9 @@
       },
       {
         "json": "{\"type\":\"time_ping\",\"t0\":123456.789}"
+      },
+      {
+        "json": "{\"type\":\"stats\",\"stats\":{\"late\":0,\"underruns\":1}}"
       }
     ],
     "ignored": [

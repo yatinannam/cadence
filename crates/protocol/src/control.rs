@@ -22,6 +22,10 @@ pub enum ReceiverMessage {
     },
     /// `t0` is the receiver's `performance.now()` in milliseconds.
     TimePing { t0: f64 },
+    /// Optional diagnostics (counters, offsets) for the host log. Free-form, flat values.
+    Stats {
+        stats: serde_json::Map<String, serde_json::Value>,
+    },
     /// Any `type` this version does not know. Ignored, so newer receivers keep working.
     #[serde(other)]
     Unknown,
@@ -128,6 +132,6 @@ pub fn parse_receiver_message(text: &str) -> Result<Option<ReceiverMessage>, Con
             }
             Ok(Some(msg))
         }
-        ReceiverMessage::TimePing { .. } => Ok(Some(msg)),
+        ReceiverMessage::TimePing { .. } | ReceiverMessage::Stats { .. } => Ok(Some(msg)),
     }
 }

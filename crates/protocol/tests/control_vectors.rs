@@ -49,6 +49,14 @@ fn receiver_valid_vectors_parse() {
         parse_receiver_message(&v[1].json).unwrap(),
         Some(ReceiverMessage::TimePing { t0: 123456.789 })
     );
+    match parse_receiver_message(&v[2].json).unwrap() {
+        Some(ReceiverMessage::Stats { stats }) => {
+            assert_eq!(stats.len(), 2);
+            assert_eq!(stats["late"], 0);
+            assert_eq!(stats["underruns"], 1);
+        }
+        other => panic!("expected stats, got {other:?}"),
+    }
 }
 
 #[test]

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import frames from "../../../crates/protocol/vectors/frames.json";
 import control from "../../../crates/protocol/vectors/control.json";
-import { decodeFrame, helloMessage, parseHostMessage, timePingMessage } from "../src/protocol";
+import { decodeFrame, helloMessage, parseHostMessage, statsMessage, timePingMessage } from "../src/protocol";
 
 function hexToBuffer(hex: string): ArrayBuffer {
   const bytes = new Uint8Array(hex.length / 2);
@@ -86,5 +86,11 @@ describe("receiver messages", () => {
     const expectedHello = JSON.parse(hello.json);
     expect(JSON.parse(helloMessage(expectedHello.client_id, "Pixel 8"))).toEqual(expectedHello);
     expect(JSON.parse(timePingMessage(123456.789))).toEqual(JSON.parse(ping.json));
+  });
+
+  test("statsMessage round-trips", () => {
+    const stats = control.receiver_to_host.valid[2];
+    if (!stats) throw new Error("vector missing");
+    expect(JSON.parse(statsMessage({ late: 0, underruns: 1 }))).toEqual(JSON.parse(stats.json));
   });
 });

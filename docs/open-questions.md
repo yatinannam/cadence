@@ -45,11 +45,6 @@ Resolve in order. When a question is answered, move it to [decisions.md](decisio
 - **Confirmed (2026-12-05, spike 1b):** over `http://`, `isSecureContext` is `false` and `navigator.wakeLock` does not exist.
 - **Observed on Android Chrome (2026-12-05):** when the screen locked, the page went hidden, `outputLatency` dropped from 32 to 16 ms, and the WebSocket closed within seconds. v0.1 tells users to keep the screen on. The receiver must reconnect and resync when the page becomes visible again. Workarounds for a locked screen are still open.
 
-### 9. Receiver `dist`: committed, or built during the Rust build?
-
-- Why it matters: `rust-embed` needs `web/receiver/dist` to exist at compile time. Options: commit the built files, run bun from `build.rs`, or build in CI only.
-- Decide when the receiver is scaffolded (phase 4).
-
 ### 10. Windows firewall and network profile UX
 
 - Why it matters: on first run, Windows Defender Firewall asks whether to allow inbound connections. If the Wi-Fi is set to the **Public** profile, phones may not be able to connect at all.
@@ -74,4 +69,5 @@ Resolve in order. When a question is answered, move it to [decisions.md](decisio
 | Project name | [D-0001](decisions.md#d-0001-project-name-is-cadence): Cadence |
 | 1. Does muting the endpoint silence WASAPI loopback? | No. [D-0014](decisions.md#d-0014-endpoint-mute-does-not-affect-loopback-v01-host-stays-muted). Follow-up: question 1b. |
 | 2. Does `cpal` loopback give stable 48 kHz frames? | Yes: 48 kHz F32 stereo, 10 ms period. Callbacks stop during silence. [D-0013](decisions.md#d-0013-use-cpal-018-for-windows-loopback-capture), [D-0015](decisions.md#d-0015-stamp-play_at-from-capture-timestamps-loopback-stops-during-silence) |
+| 9. Receiver `dist`: committed or built? | Built, not committed; embedded with `allow_missing`. [D-0023](decisions.md#d-0023-receiver-build-output-is-not-committed-the-host-embeds-it-with-allow_missing) |
 | 3. Best browser scheduling without a secure context | Chain buffers end to start, never schedule each frame at its own time. 20 ms units are fine. [D-0017](decisions.md#d-0017-receiver-chains-buffers-end-to-start-never-schedules-each-frame-at-its-own-time) |

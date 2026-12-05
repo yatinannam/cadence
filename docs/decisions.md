@@ -169,3 +169,24 @@ Entry format:
 - Decision: `cadence-capture` starts only when the default output device's mix format is 48000 Hz. Otherwise it stops with a message telling the user where to change it (Settings > System > Sound > device > Format). It takes channels 0 and 1 (mono is duplicated) and accepts F32 or I16 samples. `cpal` is a Windows-only dependency of the crate, so other platforms build without audio libraries and report "Windows-only in v0.1" at runtime.
 - Reason: The reference machine's devices are 48 kHz. Resampling (`rubato`) adds latency, CPU, and code before v0.1 has proven sync. Resampling is open question 12.
 - Evidence (2026-12-06, `cargo run -p cadence-capture --example levels`): a Bluetooth headset endpoint, 48000 Hz, 2 ch, about 100 chunks per second, captured peak equal to the rendered tone. This endpoint reported a capture lag of 0 µs (the Realtek endpoint reported 11 ms in spike 1a), so `capture_time_us` falls back to the callback time there.
+
+## D-0022: Default port 48000; bind to the advertised LAN address
+
+- Date: 2026-12-06
+- Status: Accepted
+- Decision: The host listens on port **48000** by default (`--port` overrides it). It binds to the LAN address it prints in the URL and QR code, not to every interface (`--bind` overrides it).
+- Reason: 48000 is easy to remember (the sample rate). It is below the Windows dynamic port range (49152+), and outside the reference machine's excluded range (50000–50059, `netsh int ipv4 show excludedportrange tcp`). Binding to one address follows SECURITY.md ("Bind deliberately").
+
+## D-0023: Receiver build output is not committed; the host embeds it with `allow_missing`
+
+- Date: 2026-12-06
+- Status: Accepted
+- Decision: `web/receiver/dist` stays git-ignored. Build it with `bun run build` before building `cadence`. `cadence-host-core` embeds it with `rust-embed` (`debug-embed` feature, `allow_missing = true`). When it is missing, `/` serves a page that says how to build it. CI builds the receiver before the Windows Rust job. Resolves open question 9.
+- Reason: Committed build output goes stale and bloats diffs. Running bun from `build.rs` would make every Rust build depend on bun. `allow_missing` keeps Rust tests and Linux CI independent of the receiver build.
+
+## D-0024: Host server: one broadcast hub, explicit limits, `stats` message
+
+- Date: 2026-12-06
+- Status: Accepted
+- Decision: `cadence-host-core` serves `/`, the receiver's files, and `/ws` with `axum`. Frames go through one `tokio` broadcast channel of **64 frames**. A receiver that falls behind skips frames (a `seq` gap) and never slows the host or other receivers. At most **32** receivers (HTTP 503 beyond). Text frames are limited to **4096 bytes** at the WebSocket layer, and a larger one closes that connection. `t1` is taken as soon as a message arrives. The receiver-to-host `stats` message carries optional diagnostics, which the host prints. Dependencies: `axum` (MIT), `tokio` (MIT), `rust-embed` (MIT), `mime_guess` (MIT), `serde_json` (MIT OR Apache-2.0); dev-only `tokio-tungstenite` (MIT) and `futures-util` (MIT OR Apache-2.0).
+- Reason: Matches the concurrency model in architecture.md and the hardening rules in SECURITY.md. Tests cover a stalled receiver, an oversized message, garbage JSON, and the receiver cap.

@@ -7,10 +7,10 @@
 | Module | Crate | Responsibility |
 |---|---|---|
 | `protocol` | `cadence-protocol` | Wire format: frame encode/decode (**implemented**), control messages. Shared test vectors in `crates/protocol/vectors/`. |
-| `capture` | `cadence-capture` | Platform loopback capture behind one trait. Windows first. |
+| `capture` | `cadence-capture` | Platform loopback capture. Windows WASAPI loopback, 48 kHz only (D-0021). **Implemented** (`crates/capture`). |
 | `framer` | `cadence-host-core` | Cut 48 kHz stereo into 20 ms frames (960 samples per channel), stamp `play_at_us` from per-chunk capture times, end the run on a capture gap. **Implemented** (`crates/host-core/src/framer.rs`). |
 | `clock` | `cadence-host-core` | Monotonic host clock in microseconds (`HostClock`). **Implemented**. |
-| `server` | `cadence-host-core` | One port: HTTP serves the receiver page, `/ws` carries audio and control. |
+| `server` | `cadence-host-core` | One port: HTTP serves the embedded receiver page, `/ws` carries audio and control. `Hub` broadcasts frames; limits per D-0024. **Implemented** (`crates/host-core/src/server.rs`). |
 | `cli` | `cadence-cli` | Headless host. Prints the LAN URL and an ASCII QR code. Built first. |
 | `ui` | `apps/host-tauri` | Tauri v2 window: QR code, connected devices, per-device volume and delay. v0.2. |
 
@@ -50,11 +50,11 @@ Still to come in phase 4: the DOM, `WebSocket`, and `AudioContext` glue that con
                                                                                 set_volume, ...
 ```
 
-### Concurrency model (*proposed*)
+### Concurrency model
 
 - The OS capture callback runs on its own thread. It copies samples into a bounded channel and returns immediately. It never blocks and never allocates on the hot path where avoidable.
-- A pipeline task resamples, frames, stamps, and encodes once per frame.
-- Encoded frames go to a broadcast channel. Each receiver connection has its own task that forwards frames to its socket.
+- A pipeline thread frames, stamps, and encodes once per frame (`Framer`). There is no resampling in v0.1 (D-0021).
+- Encoded frames go to a broadcast channel of 64 frames (`Hub`). Each receiver connection has its own task that forwards frames to its socket.
 - **A slow receiver never slows anyone else.** If a receiver falls behind, its task drops frames. A late frame has no value, because its `play_at` has passed.
 
 ## Repo layout
@@ -103,4 +103,4 @@ Each one gets a license check and a [decisions.md](decisions.md) entry when it i
 | `/` | HTTP GET | Receiver page (static, embedded) |
 | `/ws` | WebSocket | Audio (binary) and control (JSON text). See [protocol.md](protocol.md). |
 
-The port number is not decided yet. It will be configurable, with a fixed default so QR codes and firewall rules stay stable.
+Default port **48000**, configurable with `--port` ([D-0022](decisions.md#d-0022-default-port-48000-bind-to-the-advertised-lan-address)).

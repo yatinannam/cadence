@@ -136,6 +136,11 @@ export function helloMessage(clientId: string, name: string): string {
   return JSON.stringify({ type: "hello", client_id: clientId, name, kind: "browser" });
 }
 
+/** `stats` text frame: flat diagnostics for the host log (sent with ?debug=1). */
+export function statsMessage(stats: Record<string, number | string | boolean | null>): string {
+  return JSON.stringify({ type: "stats", stats });
+}
+
 /** `time_ping` text frame. `t0Ms` is performance.now(). */
 export function timePingMessage(t0Ms: number): string {
   return JSON.stringify({ type: "time_ping", t0: t0Ms });

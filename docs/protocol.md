@@ -62,6 +62,7 @@ Every message has a `type` field. Unknown `type` values are ignored and logged, 
 ```jsonc
 { "type": "hello", "client_id": "uuid", "name": "Pixel 8", "kind": "browser" }
 { "type": "time_ping", "t0": 123456.789 }   // receiver local ms, performance.now()
+{ "type": "stats", "stats": { "late": 0, "underruns": 1 } }   // optional diagnostics
 ```
 
 | Message | Field | Type | Notes |
@@ -70,6 +71,7 @@ Every message has a `type` field. Unknown `type` values are ignored and logged, 
 | | `name` | string | Display name for the host UI |
 | | `kind` | string | `"browser"` now. `"android"` later. |
 | `time_ping` | `t0` | number | Receiver time when sent, ms (`performance.now()`) |
+| `stats` | `stats` | object | Optional diagnostics with flat values (counters, offset). The host prints one log line. Receivers send it only in debug mode (`?debug=1`). Added 2026-12-06; no version bump (new type). |
 
 ### Host → receiver
 
