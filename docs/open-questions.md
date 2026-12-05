@@ -15,6 +15,7 @@ Resolve in order. When a question is answered, move it to [decisions.md](decisio
 
 - Why it matters: spike 1a rendered peak 0.05 and captured peak 0.486 (+19.8 dB), with a gain ramp in the first second. If Windows audio enhancements (APOs such as loudness equalization) sit before the loopback tap, receivers get processed audio, and loud music could clip.
 - How: repeat spike 1a with Settings > System > Sound > Speakers > Audio enhancements turned off. If the gain disappears, document the setting for hosts.
+- **Evidence (2026-12-06):** capturing a Bluetooth headset with `cadence-capture` gave a peak of 3001 for a tone rendered at 3000, with no gain. The +19.8 dB looks specific to the Realtek speaker endpoint's processing.
 
 ### 4. Does `getOutputTimestamp()` already include output latency?
 
@@ -60,6 +61,11 @@ Resolve in order. When a question is answered, move it to [decisions.md](decisio
 - Why it matters: iPhones are common, and Safari has its own Web Audio behavior: AudioContext unlock, `getOutputTimestamp()` support, `outputLatency`, and what happens when the screen locks.
 - Status: no test device available, so it is not part of v0.1 acceptance ([D-0016](decisions.md#d-0016-v01-acceptance-runs-on-available-devices-iphone-deferred)).
 - How: a contributor with an iPhone runs spike 1b (`spikes/browser-schedule/`) and the v0.1 acceptance test, and reports the numbers.
+
+### 12. Resampling for output devices that are not 48 kHz
+
+- Why it matters: v0.1 refuses to start unless the output device's mix format is 48000 Hz ([D-0021](decisions.md#d-0021-v01-capture-requires-a-48-khz-mix-format-no-resampling-yet)). Users with a 44.1 kHz device must change a Windows setting first.
+- Options: `rubato` on the host (adds latency and CPU), or tell the user, as now. Decide after v0.1 acceptance, based on how often it comes up.
 
 ## Resolved
 

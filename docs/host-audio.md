@@ -28,6 +28,10 @@ Measured on the reference machine (spike 1a, [results](../spikes/wasapi-loopback
 | Silence | **Callbacks stop.** No data at all while nothing plays. |
 | Level | Captured +19.8 dB above what was rendered. Probably an audio enhancement applied before the tap (open question 2b). |
 
+### `cadence-capture`
+
+`crates/capture` wraps this: `start_loopback(on_audio)` calls `on_audio(stereo_i16, capture_lag_us)` on the audio thread, and the host stamps `capture_time_us = now − lag`. It refuses non-48 kHz devices with an actionable message ([D-0021](decisions.md#d-0021-v01-capture-requires-a-48-khz-mix-format-no-resampling-yet)). Some endpoints (a Bluetooth headset, tested) report a capture lag of 0, so the stamp is the callback time. That shifts the whole timeline by a constant and does not affect sync between receivers. Quick check: `cargo run -p cadence-capture --example levels`.
+
 ### Timestamps
 
 `play_at_us = capture_time_us + buffer_ms * 1000`. `capture_time_us` is the host-clock time of the first sample in the captured buffer. Take it from `cpal`'s per-callback capture timestamp (`InputCallbackInfo::timestamp().capture`, QPC-based on WASAPI), not from the time the callback ran, and never by counting frames since start ([D-0015](decisions.md#d-0015-stamp-play_at-from-capture-timestamps-loopback-stops-during-silence)):

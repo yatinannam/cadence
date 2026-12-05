@@ -1,0 +1,13 @@
+[package]
+name = "cadence-capture"
+version = "0.1.0"
+description = "Cadence system-audio capture (WASAPI loopback on Windows)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+# cpal only on Windows: v0.1 capture is Windows-only, and Linux CI then needs no ALSA.
+[target.'cfg(windows)'.dependencies]
+cpal = "0.18.2" # Apache-2.0 (D-0013)

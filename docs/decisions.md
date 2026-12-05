@@ -161,3 +161,11 @@ Entry format:
 - Status: Accepted
 - Decision: `web/receiver` has two dev dependencies: `typescript` 7 (Apache-2.0) for `tsc --noEmit` type checking, and `@types/bun` (MIT) for `bun:test` types. It has no runtime dependencies. Tests run with `bun test`. `tsconfig.json` uses `strict` and `noUncheckedIndexedAccess`, plus `skipLibCheck` so third-party type definitions cannot break the build.
 - Reason: Strict type checking catches unit and nullability mistakes in the timing code. Bun already runs TypeScript and tests natively, so nothing else is needed.
+
+## D-0021: v0.1 capture requires a 48 kHz mix format; no resampling yet
+
+- Date: 2026-12-06
+- Status: Accepted
+- Decision: `cadence-capture` starts only when the default output device's mix format is 48000 Hz. Otherwise it stops with a message telling the user where to change it (Settings > System > Sound > device > Format). It takes channels 0 and 1 (mono is duplicated) and accepts F32 or I16 samples. `cpal` is a Windows-only dependency of the crate, so other platforms build without audio libraries and report "Windows-only in v0.1" at runtime.
+- Reason: The reference machine's devices are 48 kHz. Resampling (`rubato`) adds latency, CPU, and code before v0.1 has proven sync. Resampling is open question 12.
+- Evidence (2026-12-06, `cargo run -p cadence-capture --example levels`): a Bluetooth headset endpoint, 48000 Hz, 2 ch, about 100 chunks per second, captured peak equal to the rendered tone. This endpoint reported a capture lag of 0 µs (the Realtek endpoint reported 11 ms in spike 1a), so `capture_time_us` falls back to the callback time there.
