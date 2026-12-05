@@ -26,12 +26,20 @@ iPhone Safari is not part of v0.1 acceptance, because no test device is availabl
 | 4 | Web receiver | Tap to join, sync, jitter buffer, scheduling, volume, reconnect | **Done 2026-12-06** for one receiver: headless Chrome scheduled steadily with 0 underruns and 0 resnaps after start-up ([receiver.md](receiver.md#the-page)). Two-receiver listening is part of phase 5. |
 | 5 | v0.1 acceptance | Measurement recordings and numbers in `docs/` | Acceptance criteria above met |
 
-### Carried into phase 4 (from the phase 2 review)
+### Carried into phase 4 (from the phase 2 review): status
 
-- The scheduler must reject frames whose `channels` is not 2 or whose `sample_rate` is not 48000 before building an `AudioBuffer`. The decoders accept other values, because the wire format allows them.
-- `PlaybackChain` can return a start time already in the past, when a lagging chain is still within ±20 ms. The scheduler must compare it with `currentTime`, count an underrun, and reset the chain.
-- Names from the network (`hello.name`, `welcome.host_name`) are untrusted. Every UI renders them as text, never as HTML.
-- Pin the GitHub Actions in `.github/workflows/ci.yml` to commit SHAs (supply-chain hardening).
+- Done: `Session` rejects frames that are not 48 kHz stereo PCM before scheduling.
+- Done: a start time already in the past is counted as an underrun and resets the chain.
+- Done: names from the network are rendered with `textContent` only; the host strips control characters from them.
+- Open: pin the GitHub Actions in `.github/workflows/ci.yml` to commit SHAs.
+
+### Carried into phase 5 and later (from the phases 3–4 review)
+
+- The capture callback allocates a `Vec` per 10 ms chunk on the audio thread. Move to a preallocated ring buffer if profiling shows glitches.
+- A persistently slow receiver logs a `[lag]` line about once per second. Rate-limit the log.
+- No per-connection rate limit on `time_ping` and `stats` messages (SECURITY.md "Planned mitigations").
+- At join, the first 3–4 frames are due sooner than the output latency (~50 ms) and are counted as underruns: about 60 ms of silence, harmless.
+- Open questions 13 (idle or changed output device) and 7 (per-session token) come next after acceptance.
 
 The spikes come first because they can change the design: the host-plays-ahead fix depends on spike 1a, and the frame size the receiver schedules depends on spike 1b.
 
