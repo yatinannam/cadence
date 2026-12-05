@@ -3,6 +3,13 @@
 version = 4
 
 [[package]]
+name = "cadence-host-core"
+version = "0.1.0"
+dependencies = [
+ "cadence-protocol",
+]
+
+[[package]]
 name = "cadence-protocol"
 version = "0.1.0"
 dependencies = [
