@@ -190,3 +190,11 @@ Entry format:
 - Status: Accepted
 - Decision: `cadence-host-core` serves `/`, the receiver's files, and `/ws` with `axum`. Frames go through one `tokio` broadcast channel of **64 frames**. A receiver that falls behind skips frames (a `seq` gap) and never slows the host or other receivers. At most **32** receivers (HTTP 503 beyond). Text frames are limited to **4096 bytes** at the WebSocket layer, and a larger one closes that connection. `t1` is taken as soon as a message arrives. The receiver-to-host `stats` message carries optional diagnostics, which the host prints. Dependencies: `axum` (MIT), `tokio` (MIT), `rust-embed` (MIT), `mime_guess` (MIT), `serde_json` (MIT OR Apache-2.0); dev-only `tokio-tungstenite` (MIT) and `futures-util` (MIT OR Apache-2.0).
 - Reason: Matches the concurrency model in architecture.md and the hardening rules in SECURITY.md. Tests cover a stalled receiver, an oversized message, garbage JSON, and the receiver cap.
+
+## D-0025: `cadence` CLI: hand-written flags, `qrcode`, `local-ip-address`
+
+- Date: 2026-12-06
+- Status: Accepted
+- Decision: The host binary is `cadence` (package `cadence-cli`). Flags (`--port`, `--buffer-ms`, `--bind`, `--name`, `--help`) are parsed by hand. The QR code is printed with `qrcode` (MIT OR Apache-2.0, default features off), inverted for dark terminals. The LAN address comes from `local-ip-address` (MIT OR Apache-2.0). Captured chunks go to the framer thread through a bounded queue of 64; when it is full, a chunk is dropped and counted, never blocking the audio thread.
+- Reason: Four flags do not justify a parser dependency. The banner carries the two hints users need most: mute the host (D-0014) and the firewall/Private-network fix.
+- Evidence (2026-12-06, reference machine): `cadence` detected 192.168.0.6, served `/ws`, and a scripted client received the welcome and 129 consecutive frames in 3 s of a test tone (`seq` 0–128, no gaps).

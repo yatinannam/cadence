@@ -86,9 +86,18 @@ docs/                      design docs, decisions log, open questions
 
 Crates are prefixed `cadence-` because `cadence` is already taken on crates.io.
 
+## Quick start (Windows)
+
+```sh
+cd web/receiver && bun install && bun run build && cd ../..   # receiver page, embedded in the host
+cargo run -p cadence-cli --release                             # prints a URL and a QR code
+```
+
+Scan the QR code with each phone on the same Wi-Fi, tap **Tap to join**, and mute the computer's own speakers. Details: [docs/dev-setup.md](docs/dev-setup.md#run-the-host).
+
 ## Building
 
-There is no runnable app yet. The protocol crate and the receiver core build and test today:
+Tests for every crate and the receiver core:
 
 ```sh
 cargo test --workspace                                   # Rust: cadence-protocol

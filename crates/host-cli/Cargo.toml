@@ -1,0 +1,21 @@
+[package]
+name = "cadence-cli"
+version = "0.1.0"
+description = "Cadence host: capture system audio and stream it to browsers on the LAN"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[[bin]]
+name = "cadence"
+path = "src/main.rs"
+
+[dependencies]
+cadence-capture = { path = "../capture" }
+cadence-host-core = { path = "../host-core" }
+cadence-protocol = { path = "../protocol" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "time"] } # MIT
+qrcode = { version = "0.15", default-features = false } # MIT OR Apache-2.0
+local-ip-address = "0.6" # MIT OR Apache-2.0

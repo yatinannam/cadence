@@ -11,7 +11,7 @@
 | `framer` | `cadence-host-core` | Cut 48 kHz stereo into 20 ms frames (960 samples per channel), stamp `play_at_us` from per-chunk capture times, end the run on a capture gap. **Implemented** (`crates/host-core/src/framer.rs`). |
 | `clock` | `cadence-host-core` | Monotonic host clock in microseconds (`HostClock`). **Implemented**. |
 | `server` | `cadence-host-core` | One port: HTTP serves the embedded receiver page, `/ws` carries audio and control. `Hub` broadcasts frames; limits per D-0024. **Implemented** (`crates/host-core/src/server.rs`). |
-| `cli` | `cadence-cli` | Headless host. Prints the LAN URL and an ASCII QR code. Built first. |
+| `cli` | `cadence-cli` | Headless host binary `cadence`. Prints the LAN URL and a QR code, wires capture → framer → hub. **Implemented** (`crates/host-cli`). |
 | `ui` | `apps/host-tauri` | Tauri v2 window: QR code, connected devices, per-device volume and delay. v0.2. |
 
 ### Web receiver (TypeScript, static)

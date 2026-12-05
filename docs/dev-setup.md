@@ -33,11 +33,35 @@ bun run typecheck
 # Receiver build (planned): static files embedded into the host
 bun run build                 # outputs web/receiver/dist
 
-# Host (planned)
-cargo run -p cadence-cli      # prints LAN URL + ASCII QR code
+# Host
+cargo run -p cadence-cli --release   # binary: target/release/cadence(.exe)
 ```
 
 Frame test vectors live in `crates/protocol/vectors/frames.json`. To change them, edit and run `python crates/protocol/vectors/gen_frames.py crates/protocol/vectors/frames.json`. The generator is independent of both decoders on purpose.
+
+## Run the host
+
+1. Build the receiver page once (the host embeds it): `cd web/receiver && bun install && bun run build`.
+2. Build and start the host: `cargo run -p cadence-cli --release`. The binary is `target/release/cadence.exe`.
+3. The banner shows the URL (`http://<lan-ip>:48000/`) and a QR code. Open it on each phone, on the same Wi-Fi.
+4. Mute the host's speakers (D-0014). Play anything on the host.
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--port N` | 48000 | TCP port |
+| `--buffer-ms N` | 250 | Capture-to-playback delay, 50–2000 |
+| `--bind IP` | detected LAN address | Address to listen on and put in the URL |
+| `--name TEXT` | computer name | Name shown on receivers |
+
+Every 10 s the host prints `[status] receivers N, frames sent N, chunks dropped N`. It also prints `[join]`, `[leave]`, `[lag]` (a receiver skipped frames), and `[stats]` (receivers in debug mode).
+
+Errors you may see:
+
+| Message | Fix |
+|---|---|
+| `output device runs at 44100 Hz; Cadence v0.1 needs 48000 Hz…` | Settings > System > Sound > your output device > Format: pick a 48000 Hz option |
+| `Cannot listen on …: Is the port in use?` | Another program uses the port. Use `--port` |
+| `No LAN address found` | Connect to Wi-Fi, or pass `--bind` |
 
 ## Network setup for testing
 
