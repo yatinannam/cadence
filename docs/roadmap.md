@@ -26,6 +26,13 @@ iPhone Safari is not part of v0.1 acceptance, because no test device is availabl
 | 4 | Web receiver | Tap to join, sync, jitter buffer, scheduling, volume | Two receivers (Android Chrome + one more) play without audible echo |
 | 5 | v0.1 acceptance | Measurement recordings and numbers in `docs/` | Acceptance criteria above met |
 
+### Carried into phase 4 (from the phase 2 review)
+
+- The scheduler must reject frames whose `channels` is not 2 or whose `sample_rate` is not 48000 before building an `AudioBuffer`. The decoders accept other values, because the wire format allows them.
+- `PlaybackChain` can return a start time already in the past, when a lagging chain is still within ±20 ms. The scheduler must compare it with `currentTime`, count an underrun, and reset the chain.
+- Names from the network (`hello.name`, `welcome.host_name`) are untrusted. Every UI renders them as text, never as HTML.
+- Pin the GitHub Actions in `.github/workflows/ci.yml` to commit SHAs (supply-chain hardening).
+
 The spikes come first because they can change the design: the host-plays-ahead fix depends on spike 1a, and the frame size the receiver schedules depends on spike 1b.
 
 ## v0.2: "Usable by friends"
