@@ -23,6 +23,11 @@ Core logic lives in pure modules in `web/receiver/src/`. They never touch the DO
 | Module | Responsibility |
 |---|---|
 | `protocol.ts` | Frame decoding and host-message parsing, mirroring `cadence-protocol`. Checked against the shared vectors. |
+| `clock.ts` | NTP-style offset estimator and `localPlayMs` ([clock-sync.md](clock-sync.md#implementation)) |
+| `jitter.ts` | `JitterBuffer`: `seq` ordering, late, missing, and overflow drops ([receiver.md](receiver.md#jitter-buffer)) |
+| `chain.ts` | `PlaybackChain`: chains buffers end to start and steers drift with `playbackRate` ([receiver.md](receiver.md#drift-correction), D-0017) |
+
+Still to come in phase 4: the DOM, `WebSocket`, and `AudioContext` glue that connects these modules, plus underrun counting in the scheduler.
 
 ### Later
 
