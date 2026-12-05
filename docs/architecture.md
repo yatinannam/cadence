@@ -72,7 +72,7 @@ Each one gets a license check and a [decisions.md](decisions.md) entry when it i
 
 | Crate | Purpose | Needed in |
 |---|---|---|
-| `cpal` | Audio I/O. On Windows WASAPI, an input stream on an output device should give loopback capture (*to verify* on the current version). | v0.1 |
+| `cpal` | Audio I/O. On Windows WASAPI, an input stream on an output device gives loopback capture. Verified with 0.18.2 ([D-0013](decisions.md#d-0013-use-cpal-018-for-windows-loopback-capture)). | v0.1 |
 | `rubato` | Resampling to 48 kHz | v0.1 |
 | `tokio` | Async runtime | v0.1 |
 | `axum` (feature `ws`) | HTTP + WebSocket server | v0.1 |

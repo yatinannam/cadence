@@ -1,5 +1,5 @@
-# Rust
-/target/
+# Rust (workspace and spikes)
+target/
 **/*.rs.bk
 
 # Receiver build output and JS tooling (dist is built, then embedded by rust-embed)

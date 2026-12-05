@@ -4,18 +4,17 @@ Resolve in order. When a question is answered, move it to [decisions.md](decisio
 
 ## Open
 
-### 1. Windows: does muting the endpoint also silence WASAPI loopback?
+### 1b. How can the host play the delayed copy itself? (v0.2)
 
-- Why it matters: decides the fix for the host-plays-ahead problem ([host-audio.md](host-audio.md)).
-- If it does silence it: design around process loopback (`AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK`).
-- Follow-ups: does muting an app's audio session also silence that app's process-loopback stream? What is the exact minimum Windows build for process loopback?
-- How: spike 1a (`spikes/wasapi-loopback/`).
+- Why it matters: v0.1 keeps the host muted ([D-0014](decisions.md#d-0014-endpoint-mute-does-not-affect-loopback-v01-host-stays-muted)). For the host to join the speaker group, it must silence the source app's original output but still capture it.
+- Candidate: process loopback (`AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK`) of the source app, with that app's audio session muted (`ISimpleAudioVolume`). Then play the delayed copy on the default endpoint.
+- To check: does muting an app's session also silence its process-loopback stream? What is the exact minimum Windows build? `cpal` does not expose process loopback, so this needs direct WASAPI calls through the `windows` crate.
+- How: spike 1c (`spikes/process-loopback/`).
 
-### 2. Does `cpal` loopback give stable 48 kHz frames on the reference machine?
+### 2b. Does loopback include audio enhancement processing?
 
-- Why it matters: frame timing and `capture_time_us` accuracy.
-- Also check: the sample format, callback regularity, and what happens during silence (WASAPI loopback reportedly sends no data while nothing plays).
-- How: spike 1a.
+- Why it matters: spike 1a rendered peak 0.05 and captured peak 0.486 (+19.8 dB), with a gain ramp in the first second. If Windows audio enhancements (APOs such as loudness equalization) sit before the loopback tap, receivers get processed audio, and loud music could clip.
+- How: repeat spike 1a with Settings > System > Sound > Speakers > Audio enhancements turned off. If the gain disappears, document the setting for hosts.
 
 ### 3. Best browser scheduling approach without a secure context
 
@@ -63,3 +62,5 @@ Resolve in order. When a question is answered, move it to [decisions.md](decisio
 | Question | Resolution |
 |---|---|
 | Project name | [D-0001](decisions.md#d-0001-project-name-is-cadence): Cadence |
+| 1. Does muting the endpoint silence WASAPI loopback? | No. [D-0014](decisions.md#d-0014-endpoint-mute-does-not-affect-loopback-v01-host-stays-muted). Follow-up: question 1b. |
+| 2. Does `cpal` loopback give stable 48 kHz frames? | Yes: 48 kHz F32 stereo, 10 ms period. Callbacks stop during silence. [D-0013](decisions.md#d-0013-use-cpal-018-for-windows-loopback-capture), [D-0015](decisions.md#d-0015-stamp-play_at-from-capture-timestamps-loopback-stops-during-silence) |

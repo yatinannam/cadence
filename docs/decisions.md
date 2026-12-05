@@ -99,3 +99,28 @@ Entry format:
 - Status: Accepted
 - Decision: Every change updates `docs/` in the same commit. `CLAUDE.md` stays short (rules and links). The detailed design lives in `docs/`, so it exists in one place only.
 - Reason: The project is built over many sessions, partly by AI agents. Written decisions and findings prevent rework and contradictory changes.
+
+## D-0013: Use `cpal` 0.18 for Windows loopback capture
+
+- Date: 2026-12-05
+- Status: Accepted
+- Decision: The Windows host captures system audio with `cpal` 0.18.x (license: Apache-2.0) by building an input stream on the default output device, which turns on WASAPI loopback (`AUDCLNT_STREAMFLAGS_LOOPBACK`).
+- Reason: Spike 1a showed stable 48 kHz F32 stereo with a 10 ms period, regular callbacks (8.4–11.6 ms apart), no xruns, and QPC-based capture timestamps. `cpal` is already the planned audio I/O crate. Resolves open question 2.
+- Evidence: [spikes/wasapi-loopback/README.md](../spikes/wasapi-loopback/README.md)
+- Note: The spike also uses the `windows` crate 0.62 (license: MIT OR Apache-2.0) to control endpoint mute and volume. It is not yet a dependency of the main workspace.
+
+## D-0014: Endpoint mute does not affect loopback; v0.1 host stays muted
+
+- Date: 2026-12-05
+- Status: Accepted
+- Decision: For v0.1, the host's own speakers stay muted (or at volume 0) while Cadence streams. Only receivers play. The proper fix, where the host also plays the delayed copy, stays in v0.2.
+- Reason: Spike 1a measured the same loopback level with the endpoint muted, at volume 0, and at normal volume. So muting the host removes the undelayed copy (no echo) without touching the stream. Muting cannot make the host play the delayed copy, because that copy would be muted too. Resolves open question 1. The follow-up (process loopback with a muted app session) is a new open question.
+- Evidence: [spikes/wasapi-loopback/README.md](../spikes/wasapi-loopback/README.md)
+
+## D-0015: Stamp `play_at` from capture timestamps; loopback stops during silence
+
+- Date: 2026-12-05
+- Status: Accepted
+- Decision: The host computes `capture_time_us` from `cpal`'s per-callback capture timestamp, not by counting frames since start. When loopback stops delivering data, the host sends nothing, and receivers treat the gap as silence. When data resumes, the new frames carry fresh `play_at_us` values, and receivers start a new contiguous run.
+- Reason: Spike 1a showed that WASAPI loopback delivers no callbacks while nothing is playing (a 7.6 s gap in an 8 s silence). Counting frames would make the timeline wrong after every pause. The device clock also ran about -12 ppm against QPC over 17 s (low confidence), so counting frames would drift even without pauses.
+- Evidence: [spikes/wasapi-loopback/README.md](../spikes/wasapi-loopback/README.md)

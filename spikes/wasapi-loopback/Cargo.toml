@@ -1,0 +1,23 @@
+[package]
+name = "spike-wasapi-loopback"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+description = "Spike 1a: WASAPI loopback capture behavior via cpal (throwaway)"
+
+# Own workspace root, so this spike never joins the main Cargo workspace.
+[workspace]
+
+[dependencies]
+cpal = "0.18.2" # Apache-2.0
+
+[target.'cfg(windows)'.dependencies]
+# Same major version cpal 0.18.2 already pulls in, so it adds almost no build time.
+windows = { version = "0.62", features = [
+    "Win32_Media_Audio",
+    "Win32_Media_Audio_Endpoints",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Variant",
+] } # MIT OR Apache-2.0

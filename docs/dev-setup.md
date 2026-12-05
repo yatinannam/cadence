@@ -50,4 +50,8 @@ Releases are unsigned (no paid certificates).
 
 ## Spikes
 
-Spikes live in `spikes/<name>/`. Each one is its own small Cargo or bun project with a `README.md` stating the question, the method, and the result. They are not part of the main workspace build.
+Spikes live in `spikes/<name>/`. Each one is its own small Cargo or bun project with a `README.md` stating the question, the method, and the result. They are not part of the main workspace build. Each Rust spike's `Cargo.toml` has an empty `[workspace]` table, so it never joins the main workspace.
+
+| Spike | Run |
+|---|---|
+| 1a `spikes/wasapi-loopback/` | `cd spikes/wasapi-loopback && cargo run --release -- --phase-secs 4 --out capture.wav` (plays a quiet tone for ~16 s, then restores mute and volume) |

@@ -14,18 +14,26 @@
 
 ### WASAPI loopback (v0.1 path)
 
-With `cpal` on Windows, opening an **input** stream on an **output** device should give loopback capture of everything that device plays (*to verify* on the current `cpal` version, spike 1).
+With `cpal` 0.18 on Windows, building an **input** stream on an **output** device turns on WASAPI loopback (`AUDCLNT_STREAMFLAGS_LOOPBACK`) and captures everything that device plays ([D-0013](decisions.md#d-0013-use-cpal-018-for-windows-loopback-capture)).
 
-Things to measure in the spike:
+Measured on the reference machine (spike 1a, [results](../spikes/wasapi-loopback/README.md)):
 
-- Does the stream deliver a stable 48 kHz? The device mix format may be 44.1 kHz or something else. The pipeline resamples to 48 kHz with `rubato` either way.
-- Sample format (float32 is typical for the shared-mode mix format).
-- Buffer sizes and how regularly callbacks arrive.
-- **Silence behavior** (*to verify*): WASAPI loopback reportedly delivers no data while nothing is playing. The pipeline must handle gaps, either by sending silence frames or by letting receivers idle and resync when audio returns.
+| Property | Result |
+|---|---|
+| Mix format | 2 ch, 48000 Hz, F32. The pipeline still resamples with `rubato` when a device's mix format is not 48 kHz. |
+| Period | 480 frames (10 ms) per callback |
+| Callback interval | 8.4–11.6 ms, no xruns |
+| Capture-to-callback lag | about 11 ms |
+| Endpoint mute or volume 0 | **No effect** on the captured signal |
+| Silence | **Callbacks stop.** No data at all while nothing plays. |
+| Level | Captured +19.8 dB above what was rendered. Probably an audio enhancement applied before the tap (open question 2b). |
 
 ### Timestamps
 
-`play_at_us = capture_time_us + buffer_ms * 1000`. `capture_time_us` should be the host-clock time of the first sample in the captured buffer. Use the device's buffer timestamp if the API provides one, not the time the callback happened to run.
+`play_at_us = capture_time_us + buffer_ms * 1000`. `capture_time_us` is the host-clock time of the first sample in the captured buffer. Take it from `cpal`'s per-callback capture timestamp (`InputCallbackInfo::timestamp().capture`, QPC-based on WASAPI), not from the time the callback ran, and never by counting frames since start ([D-0015](decisions.md#d-0015-stamp-play_at-from-capture-timestamps-loopback-stops-during-silence)):
+
+- Loopback stops during silence, so a frame count loses real time at every pause.
+- The device clock drifts against QPC (about -12 ppm in a short measurement), so a frame count drifts even without pauses.
 
 ## The host-plays-ahead problem
 
@@ -37,11 +45,11 @@ The hard part is silencing the original without silencing what we capture.
 
 ### Options (resolve in order, spike before building)
 
-1. **Mute the endpoint and keep capturing.** This only helps if WASAPI loopback still carries the signal while the endpoint is muted (*to verify*, open question 1). Even then there is a catch: the delayed copy played on the same endpoint would be muted too. So this option works only if the delayed copy can play on a different endpoint.
+1. **Mute the endpoint and keep capturing.** Spike 1a confirmed that loopback still carries the full signal while the endpoint is muted or at volume 0. The catch: the delayed copy played on the same endpoint is muted too. So muting removes the echo but leaves the host silent. **This is the v0.1 behavior** ([D-0014](decisions.md#d-0014-endpoint-mute-does-not-affect-loopback-v01-host-stays-muted)). It only lets the host play along if the delayed copy goes to a different endpoint.
 2. **Process loopback** (`AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK`, Windows 10 2004+ per the planning brief; *to verify* the exact minimum build). Capture only the target app's audio (for example, Spotify's process tree). Then silence that app's own output, and play the delayed copy on the default device. Must check whether muting the app's audio session also silences its process-loopback stream.
 3. **Route the source app to a second output endpoint**, if the machine has an unused one, and capture that endpoint's loopback. Windows lets each app pick an output device. Depends on hardware that may not exist on every machine, so it can only be a fallback.
 
-Investigate before building any UI. Record results in [decisions.md](decisions.md).
+Option 2 is the v0.2 candidate (open question 1b, spike 1c). Investigate before building any UI. Record results in [decisions.md](decisions.md).
 
 Process loopback also improves privacy: only the chosen app's audio leaves the host, not notifications or calls ([SECURITY.md](../SECURITY.md)).
 
